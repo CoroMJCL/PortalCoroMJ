@@ -87,7 +87,7 @@ async function pendientes(hoy, soloMid) {
   if (!listas.length) return { listas, pend: {} };
 
   let miembros = ((await sb("integrantes?select=id,cuerda,acceso&acceso=eq.aprobado")) || []).filter(
-    (m) => m.cuerda && m.cuerda.trim() !== "" && m.cuerda !== "Admin" && m.cuerda !== "Músico" && m.cuerda !== "Visita"
+    (m) => m.cuerda && m.cuerda.trim() !== "" && m.cuerda !== "Admin" && m.cuerda !== "Músico" && m.cuerda !== "Invitado" && m.cuerda !== "Visita"
   );
   if (soloMid) miembros = miembros.filter((m) => String(m.id) === String(soloMid));
 

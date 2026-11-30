@@ -121,6 +121,10 @@ const esCuerdaAdmin = (u) => (u?.cuerda || "").trim().toLowerCase() === "admin";
 // Músico invitado: no es integrante; solo crea sus pautas y usa el cancionero y el material de ensayo
 const esMusico = (u) => ["músico", "musico"].includes((u?.cuerda || "").trim().toLowerCase());
 const MJ_SECCIONES_MUSICO = ["dashboard", "pauta_misa", "cancionero_digital", "material_ensayo", "perfil"];
+// Invitado: solo mira pautas (misa y ensayo), cancionero y material. No es integrante: sin asistencia,
+// confirmaciones, Check in, Renovación ni avisos.
+const esInvitadoRol = (u) => (u?.cuerda || "").trim().toLowerCase() === "invitado";
+const MJ_SECCIONES_INVITADO = ["dashboard", "pauta_misa", "pauta_ensayo", "cancionero_digital", "material_ensayo", "perfil"];
 
 // URL pública del banner (imagen de Jesús) — se sube una vez al bucket "publico"
 // Para subir: ve a Supabase > Storage > publico > Upload > sube canalymj.jpg
@@ -1233,6 +1237,7 @@ const CUERDAS = {
   "Contador/a Coro": "#f59e0b",
   Visita: "#0ea5e9",
   "Músico": "#475569",
+  Invitado: "#64748b",
 };
 const rolLabel = (r, genero) => {
   if (r === "Admin")
@@ -1240,6 +1245,7 @@ const rolLabel = (r, genero) => {
   if (r === "Contador/a Coro")
     return genero === "F" ? "Contadora Coro" : "Contador Coro";
   if (r === "Músico") return "Músico invitado";
+  if (r === "Invitado") return "Invitado";
   return r || "";
 };
 // Detecta usuario Invitado por cargo (no toca la cuerda vocal)
@@ -1516,6 +1522,7 @@ const NAV_GRUPOS_MENU = [
 ];
 function mjNavVisible(item, user) {
   if (esMusico(user)) return MJ_SECCIONES_MUSICO.includes(item.id);
+  if (esInvitadoRol(user)) return MJ_SECCIONES_INVITADO.includes(item.id);
   if (NAV_OCULTOS.has(item.id)) return false;
   if (item.id === "material_ensayo" || item.id === "cancioneros" || item.id === "cancionero" || item.id === "musica") return false;
   if (item.id === "cantos_pdf" || item.id === "audios" || item.id === "vista_invitado") return false;
@@ -1810,6 +1817,59 @@ function TutorialPortal({ user, listo, setSection, setMobileMenu, forzar, onFin,
 }
 
 // Inicio del músico invitado: solo sus herramientas
+function InicioInvitado({ user, pautas, setSection }) {
+  const hoy = mjHoyISO();
+  const proximas = (pautas || []).filter((p) => p.publicada && p.fecha && p.fecha >= hoy).sort((a, b) => a.fecha.localeCompare(b.fecha)).slice(0, 4);
+  const tiles = [
+    { id: "pauta_misa", t: "Pautas de misa", d: "Cantos de cada misa, con letras y audios", ico: <><path d="M8 3h9a2 2 0 0 1 2 2v16l-3.5-2-3.5 2-3.5-2L5 21V6a3 3 0 0 1 3-3z" /><path d="M9 9h6M9 13h4" /></> },
+    { id: "pauta_ensayo", t: "Pauta de Ensayo", d: "Cantos para ensayos especiales", ico: <><path d="M4 6h16M4 12h10M4 18h7" /><path d="m16 15 2 2 4-4" /></> },
+    { id: "cancionero_digital", t: "Cancionero Digital", d: "Letras y acordes transponibles", ico: <><path d="M9 18V5l11-2v13" /><circle cx="6" cy="18" r="3" /><circle cx="17" cy="16" r="3" /></> },
+    { id: "material_ensayo", t: "Material de ensayo", d: "Audios y partituras por voz", ico: <><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5 11a7 7 0 0 0 14 0M12 18v3" /></> },
+  ];
+  return (
+    <div style={{ maxWidth: 980, fontFamily: "var(--font-sans)", color: "#0f1b2d" }}>
+      <div style={{ background: "linear-gradient(135deg,#17345c,#2a5a9c)", color: "#fff", borderRadius: 22, padding: "22px 22px 20px", marginBottom: 14, boxShadow: "0 14px 34px rgba(23,52,92,.25)" }}>
+        <div style={{ fontSize: 10.5, fontWeight: 800, letterSpacing: ".22em", textTransform: "uppercase", opacity: 0.75 }}>Invitado</div>
+        <div style={{ fontSize: 26, fontWeight: 800, letterSpacing: "-0.03em", marginTop: 6 }}>Hola, {String(user?.nombre || "").split(" ")[0]}</div>
+        <div style={{ fontSize: 14, opacity: 0.85, marginTop: 4 }}>Aquí tienes las pautas y el material musical del coro.</div>
+      </div>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill,minmax(240px,1fr))", gap: 10 }}>
+        {tiles.map((x) => (
+          <button key={x.id} onClick={() => setSection(x.id)} style={{ display: "flex", alignItems: "center", gap: 13, textAlign: "left", padding: "16px 16px", border: "1px solid #e6ecf4", borderRadius: 18, background: "#fff", cursor: "pointer", fontFamily: "inherit", boxShadow: "0 1px 2px rgba(15,39,68,.04),0 10px 30px rgba(15,39,68,.05)" }}>
+            <span style={{ width: 46, height: 46, borderRadius: 14, background: "#eaf0f8", color: "#16335a", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">{x.ico}</svg>
+            </span>
+            <span style={{ flex: 1, minWidth: 0 }}>
+              <span style={{ display: "block", fontSize: 15.5, fontWeight: 800, color: "#0f1b2d", letterSpacing: "-0.01em" }}>{x.t}</span>
+              <span style={{ display: "block", fontSize: 12.5, color: "#6b7a90", marginTop: 2 }}>{x.d}</span>
+            </span>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#9aa5b5" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="m9 6 6 6-6 6" /></svg>
+          </button>
+        ))}
+      </div>
+      <div style={{ marginTop: 14, background: "#fff", border: "1px solid #e6ecf4", borderRadius: 18, padding: 16 }}>
+        <div style={{ fontSize: 10.5, fontWeight: 800, letterSpacing: ".18em", textTransform: "uppercase", color: "#8a96a8" }}>Próximas pautas</div>
+        {proximas.length === 0 ? (
+          <div style={{ fontSize: 13.5, color: "#6b7a90", marginTop: 8 }}>Aún no hay pautas publicadas para las próximas misas.</div>
+        ) : (
+          proximas.map((p) => (
+            <button key={p.id} onClick={() => setSection("pauta_misa")} style={{ display: "flex", alignItems: "center", gap: 12, width: "100%", textAlign: "left", padding: "10px 0", border: "none", borderBottom: "1px solid #f1f4f8", background: "transparent", cursor: "pointer", fontFamily: "inherit" }}>
+              <span style={{ width: 44, textAlign: "center", flexShrink: 0 }}>
+                <span style={{ display: "block", fontSize: 18, fontWeight: 800, color: "#0f1b2d", lineHeight: 1 }}>{new Date(p.fecha + "T12:00:00").getDate()}</span>
+                <span style={{ display: "block", fontSize: 10, fontWeight: 800, color: "#8a96a8", textTransform: "uppercase", letterSpacing: ".08em" }}>{new Date(p.fecha + "T12:00:00").toLocaleDateString("es-CL", { month: "short" }).replace(".", "")}</span>
+              </span>
+              <span style={{ flex: 1, minWidth: 0 }}>
+                <span style={{ display: "block", fontSize: 14.5, fontWeight: 700, color: "#0f1b2d" }}>{p.titulo || "Misa"}</span>
+                <span style={{ display: "block", fontSize: 12, color: "#8a96a8" }}>{p.hora ? p.hora : ""}{p.lugar ? `${p.hora ? " · " : ""}${p.lugar}` : ""}</span>
+              </span>
+            </button>
+          ))
+        )}
+      </div>
+    </div>
+  );
+}
+
 function InicioMusico({ user, pautas, setSection }) {
   const hoy = mjHoyISO();
   const proximas = (pautas || []).filter((p) => p.fecha && p.fecha >= hoy).sort((a, b) => a.fecha.localeCompare(b.fecha)).slice(0, 4);
@@ -4143,7 +4203,7 @@ function AppInner() {
         </div>
       )}
 
-      {!esMusico(user) && <CheckInObligatorio pautas={pautas} user={user} />}
+      {!esMusico(user) && !esInvitadoRol(user) && <CheckInObligatorio pautas={pautas} user={user} />}
       <SinCuerdaAsignada user={user} onSalir={handleSignOut} />
       <TutorialPortal user={user} listo={firstLoadDone && view === "app"} setSection={setSection} setMobileMenu={setMobileMenu} forzar={tutoForzar} onFin={() => setTutoForzar(false)} onActivo={setTutoActivo} />
       <ControlAccesoAsistencia user={user} members={members} asistencia={asistencia} eventosDb={eventos} listo={firstLoadDone} onSalir={handleSignOut} conv={convData} />
@@ -4662,7 +4722,8 @@ function AppInner() {
 
               {section === "dashboard" && esMusico(user) && <InicioMusico user={user} pautas={pautas} setSection={setSection} />}
               {!esMusico(user) || MJ_SECCIONES_MUSICO.includes(section) ? null : <InicioMusico user={user} pautas={pautas} setSection={setSection} />}
-              {section === "dashboard" && !esVisita(user) && !esMusico(user) && (
+              {esInvitadoRol(user) && (section === "dashboard" || !MJ_SECCIONES_INVITADO.includes(section)) && <InicioInvitado user={user} pautas={pautas} setSection={setSection} />}
+              {section === "dashboard" && !esVisita(user) && !esMusico(user) && !esInvitadoRol(user) && (
                 <Dashboard
                   pautaBloqueada={pautaBloqueada}
                   cumple={cumple}
@@ -4712,7 +4773,7 @@ function AppInner() {
                   )}
                 />
               )}
-              {section === "pauta_ensayo" && !esMusico(user) && !esVisita(user) && (
+              {section === "pauta_ensayo" && !esMusico(user) && (!esVisita(user) || esInvitadoRol(user)) && (
                 <PautaEnsayo user={user} members={members} setSection={setSection} />
               )}
               {section === "documentos" && (
@@ -4917,7 +4978,7 @@ function AppInner() {
             paddingBottom: "env(safe-area-inset-bottom)",
           }}
         >
-          {BOTTOM_NAV.filter((item) => !esMusico(user) || item.id === "dashboard" || item.id === "__menu__").map((item) => (
+          {BOTTOM_NAV.filter((item) => !(esMusico(user) || esInvitadoRol(user)) || item.id === "dashboard" || item.id === "__menu__").map((item) => (
             <button
               key={item.id}
               data-tour={`bnav-${item.id}`}
@@ -16105,6 +16166,8 @@ function mjFiltrarPautasPorAcceso(pautas, accesos, user, conv) {
   if (!user || user.cuerda === "Admin") return pautas;
   // El músico ve solo las pautas que él creó
   if (esMusico(user)) return (pautas || []).filter((p) => accesos && accesos[p.id] && String(accesos[p.id].musico) === String(user.id));
+  // El invitado ve todas las pautas publicadas del coro (salvo las privadas de un músico)
+  if (esInvitadoRol(user)) return (pautas || []).filter((p) => p.publicada && !(accesos && accesos[p.id] && accesos[p.id].musico));
   const hoy = mjHoyISO();
   return (pautas || []).filter((p) => {
     const ac = accesos && accesos[p.id];
@@ -16879,7 +16942,7 @@ function CheckInPauta({ pauta: pautaBase, pautas, user }) {
     return () => window.removeEventListener("mj-checkin", g);
   }, [pauta.id, user && user.id]);
   if (!user || esVisita(user) || !user.id) return null;
-  if (user.asistencia_especial) return null; // Participante Ocasional: presente automático, sin Check in
+  if (user.asistencia_especial || esInvitadoRol(user)) return null; // Participante Ocasional / Invitado: presente automático, sin Check in
   if (!tomaAsistencia(pautaBase)) return null; // misa de semana sin asistencia: no hay Check in
   const est = mjCheckinEstado(pauta, cfg);
   const esHoy = est === "abierto";
@@ -17527,7 +17590,7 @@ function PautaRevisiones({ pauta, members, compacto }) {
   }, [pauta?.id]);
   const hora = (d) => d.toLocaleTimeString("es-CL", { hour: "2-digit", minute: "2-digit" });
   const lista = (members || []).filter(
-    (m) => m.cuerda !== "Admin" && m.cuerda !== "Músico" && !esVisita(m) && (!debenVer || !debenVer.ids || debenVer.ids.has(String(m.id)))
+    (m) => m.cuerda !== "Admin" && m.cuerda !== "Músico" && !esInvitadoRol(m) && !esVisita(m) && (!debenVer || !debenVer.ids || debenVer.ids.has(String(m.id)))
   );
   const vieron = lista.filter((m) => vistas[m.id]).sort((x, y) => new Date(vistas[y.id].t) - new Date(vistas[x.id].t));
   const faltan = lista.filter((m) => !vistas[m.id]);
@@ -27910,6 +27973,8 @@ function AdminIntegrantes({ members, onReload }) {
       const datos = editData.nombre
         ? { ...editData, nombre: formatoNombre(editData.nombre) }
         : editData;
+      // Un Invitado no es integrante: no puede quedar como Participante Ocasional
+      if (datos.cuerda === "Invitado") datos.asistencia_especial = false;
       await updateRecord("integrantes", id, datos);
       setEditId(null);
       onReload();
@@ -28132,6 +28197,7 @@ function AdminIntegrantes({ members, onReload }) {
                 "Admin",
                 "Contador/a Coro",
                 "Músico",
+                "Invitado",
               ].map((c) => (
                 <option key={c}>{c}</option>
               ))}
@@ -28418,6 +28484,7 @@ function AdminIntegrantes({ members, onReload }) {
                             "Admin",
                             "Contador/a Coro",
                             "Músico",
+                            "Invitado",
                           ].map((c) => (
                             <option key={c} value={c}>
                               {c}
@@ -34744,7 +34811,7 @@ function PautaMisa({ pautas, members, user, onReload, deepPautaId }) {
       // "a todos" depende de un endpoint antiguo de OneSignal que ya no responde.
       const titulo = "✏️ Cambios en la pauta de misa";
       const texto = `${pauta.titulo || "Misa"}: ${cuerpo}`.slice(0, 220);
-      const ids = [...new Set((members || []).filter((m) => m && m.id != null && m.activo !== false).map((m) => String(m.id)))];
+      const ids = [...new Set((members || []).filter((m) => m && m.id != null && m.activo !== false && !esInvitadoRol(m)).map((m) => String(m.id)))];
       let r = ids.length ? await sendPushToUsers(ids, titulo, texto, "/", true) : { ok: false };
       if (!r.ok) {
         const r2 = await sendPushToAll(titulo, texto, "/");
@@ -37254,6 +37321,7 @@ function mjEnsVigente(l) {
 function mjEnsPuedeVer(l, accesos, user) {
   if (esCuerdaAdmin(user)) return true;
   if (!l || !l.publicada) return false;
+  if (esInvitadoRol(user)) return true;
   const ac = accesos && accesos[l.id];
   if (!ac || !ac.restringida) return true;
   return (ac.ids || []).map(String).includes(String(user && user.id));
@@ -37265,7 +37333,7 @@ function mjEnsDestinatarios(l, members, accesos) {
   return [
     ...new Set(
       (members || [])
-        .filter((m) => m && m.id != null && m.activo !== false && m.cuerda !== "Admin" && m.cuerda !== "Músico" && !esVisita(m))
+        .filter((m) => m && m.id != null && m.activo !== false && m.cuerda !== "Admin" && m.cuerda !== "Músico" && !esInvitadoRol(m) && !esVisita(m))
         .map((m) => String(m.id))
         .filter((id) => !ids || ids.has(id))
     ),
@@ -37307,7 +37375,7 @@ function mjEnsResumenCambios(vieja, nueva) {
 // Solo quienes confirmaron «Sí» a la próxima misa convocada pueden abrir las listas de ensayo.
 // Devuelve null si puede abrir, o { fecha, tipo: "pendiente" | "no" | "cerrada" }.
 function mjEnsBloqueo(conv, user) {
-  if (!user || esCuerdaAdmin(user)) return null;
+  if (!user || esCuerdaAdmin(user) || esInvitadoRol(user)) return null;
   const fecha = mjConvActiva(conv);
   if (!fecha) return null; // no hay misa convocada: no se exige nada
   const r = mjRespuestaConv(conv, fecha, user.id);
@@ -38841,7 +38909,7 @@ const mjFechaLarga = (f) => (f ? new Date(f + "T12:00:00").toLocaleDateString("e
 const mjCap = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s);
 function mjIntegrantesAsistencia(members) {
   return (members || [])
-    .filter((m) => m && m.cuerda && m.cuerda.trim() !== "" && m.cuerda !== "Admin" && m.cuerda !== "Visita" && !esMusico(m) && (!m.acceso || m.acceso === "aprobado"))
+    .filter((m) => m && m.cuerda && m.cuerda.trim() !== "" && m.cuerda !== "Admin" && m.cuerda !== "Visita" && !esMusico(m) && !esInvitadoRol(m) && (!m.acceso || m.acceso === "aprobado"))
     .sort((a, b) => String(a.nombre || "").localeCompare(String(b.nombre || ""), "es"));
 }
 
@@ -39696,7 +39764,7 @@ async function mjCargarDesbloqueos() {
   return null; // no se pudo leer: no se bloquea a nadie
 }
 function mjExentoBloqueo(m) {
-  return !m || esCuerdaAdmin(m) || esMusico(m) || m.cuerda === "Visita" || !m.cuerda || !!m.asistencia_especial;
+  return !m || esCuerdaAdmin(m) || esMusico(m) || esInvitadoRol(m) || m.cuerda === "Visita" || !m.cuerda || !!m.asistencia_especial;
 }
 function useDesbloqueos() {
   const [d, setD] = useState(null);
@@ -39818,7 +39886,7 @@ function ControlAccesoAsistencia({ user, members, asistencia, eventosDb, listo, 
 // Sí voy → recibe la pauta. No puedo → solo "Gracias por avisar", salvo que lleve 2+ ausencias seguidas: ahí ve la advertencia.
 function ConfirmacionMisa({ user, members, asistencia, eventosDb, listo, conv, onCambio }) {
   const soyAdmin = esCuerdaAdmin(user);
-  const activo = !!(user && user.id) && !esMusico(user) && (soyAdmin || !esVisita(user));
+  const activo = !!(user && user.id) && !esMusico(user) && !esInvitadoRol(user) && (soyAdmin || !esVisita(user));
   const [fechaLink] = useState(() => {
     try {
       const f = new URLSearchParams(window.location.search).get("confirmar");
@@ -53403,7 +53471,7 @@ function rsFmt(iso) {
   }
 }
 function rsExento(m) {
-  return !m || esCuerdaAdmin(m) || esMusico(m) || m.cuerda === "Visita" || !m.cuerda;
+  return !m || esCuerdaAdmin(m) || esMusico(m) || esInvitadoRol(m) || m.cuerda === "Visita" || !m.cuerda;
 }
 async function rsCargar(anio) {
   const [camp, resps, habs, desbs, tards] = await Promise.all([
