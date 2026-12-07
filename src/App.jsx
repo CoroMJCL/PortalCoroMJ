@@ -54010,6 +54010,17 @@ function AdminRenovaciones({ members, asistencia, eventosDb }) {
     setProc("");
   };
 
+  // Deshacer una firma ya hecha: se borra y le vuelve a aparecer la renovación para firmar de nuevo
+  const anularFirma = async (m) => {
+    if (!window.confirm(`¿Deshacer la firma de ${m.nombre}? Su renovación quedará sin efecto y le volverá a aparecer el documento al entrar para que firme de nuevo.`)) return;
+    setProc("f" + m.id);
+    await rsBorrar(`renov_${anio}_${m.id}`);
+    if (vencido) await rsGuardar(`renov_tarde_${anio}_${m.id}`, { en: new Date().toISOString() }); // fuera de plazo: igual puede volver a firmar
+    sendPushToUsers([String(m.id)], `Renovación de Servicio ${anio}`, "Tu firma fue anulada por el Encargado del Coro. Debes volver a firmar tu Renovación de Servicio al entrar al portal.");
+    await recargar();
+    setProc("");
+  };
+
   const btn = (bg, fg = "#fff") => ({ border: "none", borderRadius: 10, background: bg, color: fg, fontFamily: "inherit", fontSize: 12.5, fontWeight: 700, padding: "8px 12px", cursor: "pointer", whiteSpace: "nowrap" });
   const Fila = ({ it, children, onNombre }) => (
     <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "11px 4px", borderTop: "1px solid #eef1f5", flexWrap: "wrap" }}>
@@ -54110,6 +54121,9 @@ function AdminRenovaciones({ members, asistencia, eventosDb }) {
             <Fila key={it.m.id} it={it} onNombre={() => setVerDoc({ nombre: it.r.nombre || it.m.nombre, en: it.r.en })}>
               <button type="button" style={btn("#eaf0f8", "#1e3a5f")} onClick={() => setVerDoc({ nombre: it.r.nombre || it.m.nombre, en: it.r.en })}>
                 Ver firma
+              </button>
+              <button type="button" style={btn("#fbeceb", "#9b2c22")} disabled={!!proc} onClick={() => anularFirma(it.m)}>
+                {proc === "f" + it.m.id ? "…" : "Anular firma"}
               </button>
             </Fila>
           )}
