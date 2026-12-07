@@ -54010,6 +54010,21 @@ function AdminRenovaciones({ members, asistencia, eventosDb }) {
     setProc("");
   };
 
+  // Recordatorio manual a quienes no han firmado (pendientes y los de asistencia baja): solo push, no cambia accesos
+  const RS_RECORDAR_HASTA = "10 de diciembre";
+  const recordarPendientes = async () => {
+    const pend = listas.pend.map((it) => String(it.m.id));
+    const conv = listas.conversar.map((it) => String(it.m.id));
+    if (!pend.length && !conv.length) return window.alert("No hay integrantes sin firmar.");
+    if (!window.confirm(`¿Enviar recordatorio push a ${pend.length + conv.length} integrante${pend.length + conv.length === 1 ? "" : "s"} que no han firmado la Renovación de Servicio ${anio}?\n\n«Indica si renovarás tu participación en el coro conversando con el Encargado del Coro hasta el ${RS_RECORDAR_HASTA}. Si no respondes, se asumirá que no continuarás en el coro.»`)) return;
+    setProc("recordar");
+    const msg = `Indica si renovarás tu participación en el coro conversando con el Encargado del Coro hasta el ${RS_RECORDAR_HASTA}. Si no respondes, se asumirá que no continuarás en el coro.`;
+    const ids = [...pend, ...conv];
+    if (ids.length) sendPushToUsers(ids, `Renovación de Servicio ${anio} pendiente`, msg);
+    setProc("");
+    window.alert("Recordatorio enviado.");
+  };
+
   // Deshacer una firma ya hecha: se borra y le vuelve a aparecer la renovación para firmar de nuevo
   const anularFirma = async (m) => {
     if (!window.confirm(`¿Deshacer la firma de ${m.nombre}? Su renovación quedará sin efecto y le volverá a aparecer el documento al entrar para que firme de nuevo.`)) return;
@@ -54081,6 +54096,11 @@ function AdminRenovaciones({ members, asistencia, eventosDb }) {
             <button type="button" onClick={() => setPreview(true)} style={{ height: 40, border: "1px solid rgba(255,255,255,.4)", borderRadius: 10, padding: "0 14px", fontFamily: "inherit", fontSize: 13.5, fontWeight: 700, cursor: "pointer", background: "transparent", color: "#fff" }}>
               Ver documento
             </button>
+            {(listas.pend.length > 0 || listas.conversar.length > 0) && (
+              <button type="button" onClick={recordarPendientes} disabled={!!proc} style={{ height: 40, border: "1px solid rgba(255,255,255,.4)", borderRadius: 10, padding: "0 14px", fontFamily: "inherit", fontSize: 13.5, fontWeight: 700, cursor: "pointer", background: "transparent", color: "#fff" }}>
+                {proc === "recordar" ? "…" : `Recordar a los que no firmaron (${listas.pend.length + listas.conversar.length})`}
+              </button>
+            )}
           </div>
         </div>
       </div>
