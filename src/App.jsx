@@ -54016,7 +54016,6 @@ function AdminRenovaciones({ members, asistencia, eventosDb }) {
     setProc("f" + m.id);
     await rsBorrar(`renov_${anio}_${m.id}`);
     if (vencido) await rsGuardar(`renov_tarde_${anio}_${m.id}`, { en: new Date().toISOString() }); // fuera de plazo: igual puede volver a firmar
-    sendPushToUsers([String(m.id)], `Renovación de Servicio ${anio}`, "Tu firma fue anulada por el Encargado del Coro. Debes volver a firmar tu Renovación de Servicio al entrar al portal.");
     await recargar();
     setProc("");
   };
