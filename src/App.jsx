@@ -16345,6 +16345,9 @@ function AccesoPautaBoton({ pauta, abrirInicial, onGuardado, estilo }) {
   const [msg, setMsg] = useState("");
   const [estado, setEstado] = useState(null);
   const [confirmados, setConfirmados] = useState([]); // ids que dijeron "Sí voy" en la convocatoria de esta fecha
+  // Confirmados que el admin desmarca (avisaron a última hora que no van): id → "ausente" | "justificado" | null (falta elegir)
+  const [quitar, setQuitar] = useState({});
+  const [guardando, setGuardando] = useState(false);
   useEffect(() => {
     mjCargarAccesosPauta().then((m) => setEstado(m[pauta.id] || null)).catch(() => {});
     mjCargarConvocatorias()
@@ -16365,10 +16368,34 @@ function AccesoPautaBoton({ pauta, abrirInicial, onGuardado, estilo }) {
       setCargando(false);
     });
   }, [abierto]);
+  const idsQuitar = Object.keys(quitar);
+  const faltaElegir = idsQuitar.some((id) => !quitar[id]);
   const guardar = async () => {
-    const ok = await setConfig(`pauta_acceso_${pauta.id}`, JSON.stringify({ restringida, ids: sel }));
-    setMsg(ok ? "✓ Guardado" : "No se pudo guardar");
+    if (guardando) return;
+    if (faltaElegir) {
+      setMsg("Elige Ausente o Justificado");
+      setTimeout(() => setMsg(""), 1800);
+      return;
+    }
+    setGuardando(true);
+    const ids = sel.filter((id) => !quitar[id]);
+    let ok = await setConfig(`pauta_acceso_${pauta.id}`, JSON.stringify({ restringida, ids }));
+    // Avisó a última hora que no va: su confirmación pasa a «No» (deja de ver la pauta, sale de «Van»,
+    // no recibe el recordatorio de Check in) y queda registrado como ausente o justificado. Sin aviso al integrante.
+    if (ok && idsQuitar.length && pauta.fecha) {
+      for (const id of idsQuitar) ok = (await mjResponderConv(pauta.fecha, id, "no", true)) && ok;
+      try {
+        await mjGuardarAsistenciaMisa({ fecha: pauta.fecha, grupo: "misa", titulo: pauta.titulo, cambios: { ...quitar }, misa: null, members: lista });
+      } catch (e) {
+        ok = false;
+      }
+    }
+    setGuardando(false);
+    setMsg(ok ? "✓ Guardado" : "No se pudo guardar todo");
     if (ok) {
+      setConfirmados((c) => c.filter((id) => !quitar[id]));
+      setSel(ids);
+      setQuitar({});
       onGuardado && onGuardado();
       setTimeout(() => {
         setAbierto(false);
@@ -16376,14 +16403,28 @@ function AccesoPautaBoton({ pauta, abrirInicial, onGuardado, estilo }) {
       }, 700);
     }
   };
-  const alternar = (id) => setSel((s) => (s.includes(String(id)) ? s.filter((x) => x !== String(id)) : [...s, String(id)]));
-  const vis = lista.filter((u) => (u.nombre || "").toLowerCase().includes(q.toLowerCase()));
+  const alternar = (id) => {
+    const k = String(id);
+    if (confirmados.includes(k)) {
+      // Confirmado (★): desmarcarlo pide elegir ausente o justificado; volver a marcarlo lo deja como estaba
+      setQuitar((q) => {
+        const n = { ...q };
+        if (k in n) delete n[k];
+        else n[k] = null;
+        return n;
+      });
+      return;
+    }
+    setSel((s) => (s.includes(k) ? s.filter((x) => x !== k) : [...s, k]));
+  };
+  const vis = lista.filter((u) => (u.nombre || "").toLowerCase().includes(q.toLowerCase()) && (restringida || confirmados.includes(String(u.id))));
   const grupos = {};
   vis.forEach((u) => (grupos[u.cuerda] = grupos[u.cuerda] || []).push(u));
   const totalAcceso = estado && estado.restringida ? new Set([...(estado.ids || []).map(String), ...confirmados]).size : 0;
   const etiqueta = estado && estado.restringida ? `Acceso: ${totalAcceso}` : "Acceso: todos";
-  const esConf = (id) => confirmados.includes(String(id));
-  const totalSel = new Set([...sel, ...confirmados.filter((id) => lista.some((u) => String(u.id) === id))]).size;
+  const esConf = (id) => confirmados.includes(String(id)) && !(String(id) in quitar);
+  const esQuitado = (id) => String(id) in quitar;
+  const totalSel = new Set([...sel.filter((id) => !(id in quitar)), ...confirmados.filter((id) => !(id in quitar) && lista.some((u) => String(u.id) === id))]).size;
   const f = "var(--font-sans, Inter, system-ui, -apple-system, Segoe UI, sans-serif)";
   return (
     <>
@@ -16405,11 +16446,12 @@ function AccesoPautaBoton({ pauta, abrirInicial, onGuardado, estilo }) {
                   ))}
                 </div>
               </div>
-              {restringida && (
+              {(restringida || confirmados.length > 0) && (
                 <div style={{ padding: "0 20px", display: "flex", flexDirection: "column", minHeight: 0, flex: 1 }}>
-                  {confirmados.length > 0 ? <div style={{ fontSize: 12.5, color: "#64748b", lineHeight: 1.45, marginBottom: 8 }}>Los que confirmaron (★) ven la pauta automáticamente.</div> : null}
+                  {!restringida ? <div style={{ fontSize: 13, color: "#64748b", lineHeight: 1.5, marginBottom: 8 }}>Todos los integrantes verán esta pauta. Abajo están los que confirmaron (★): si alguien te avisa que no irá, desmárcalo y elige si queda ausente o justificado (no se le avisa).</div> : null}
+                  {restringida && confirmados.length > 0 ? <div style={{ fontSize: 12.5, color: "#64748b", lineHeight: 1.45, marginBottom: 8 }}>Los que confirmaron (★) ven la pauta automáticamente. Si alguien te avisa que no irá, desmárcalo y elige si queda ausente o justificado (no se le avisa).</div> : null}
                   <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Buscar integrante…" style={{ border: "1px solid #e2e8f0", borderRadius: 12, padding: "10px 12px", fontSize: 14, fontFamily: "inherit", outline: "none", marginBottom: 8 }} />
-                  <div style={{ display: "flex", gap: 8, alignItems: "center", marginBottom: 6, fontSize: 12.5, color: "#64748b" }}>
+                  <div style={{ display: restringida ? "flex" : "none", gap: 8, alignItems: "center", marginBottom: 6, fontSize: 12.5, color: "#64748b" }}>
                     <b style={{ color: "#0f1b2d" }}>{totalSel}</b> de {lista.length} podrán verla
                     <span style={{ flex: 1 }} />
                     <button onClick={() => setSel(lista.map((u) => String(u.id)))} style={{ border: "none", background: "none", color: "#2f5d9a", fontWeight: 700, fontSize: 12.5, cursor: "pointer" }}>Todos</button>
@@ -16420,22 +16462,45 @@ function AccesoPautaBoton({ pauta, abrirInicial, onGuardado, estilo }) {
                     {Object.keys(grupos).sort().map((g) => (
                       <div key={g}>
                         <div style={{ padding: "6px 12px", fontSize: 10.5, fontWeight: 800, letterSpacing: "0.1em", textTransform: "uppercase", color: "#64748b", background: "#f8fafc" }}>{g}</div>
-                        {grupos[g].map((u) => (
-                          <label key={u.id} style={{ display: "flex", alignItems: "center", gap: 10, padding: "10px 12px", borderTop: "1px solid #f1f5f9", fontSize: 14.5, cursor: esConf(u.id) ? "default" : "pointer" }}>
-                            <input type="checkbox" checked={esConf(u.id) || sel.includes(String(u.id))} disabled={esConf(u.id)} onChange={() => alternar(u.id)} style={{ width: 20, height: 20 }} />
-                            <span style={{ flex: 1 }}>{u.nombre}</span>
-                            {esConf(u.id) ? <span style={{ fontSize: 11.5, fontWeight: 700, color: "#d4a017", whiteSpace: "nowrap" }}>★ Confirmó</span> : null}
-                          </label>
-                        ))}
+                        {grupos[g].map((u) => {
+                          const k = String(u.id);
+                          const qt = esQuitado(k);
+                          return (
+                            <div key={u.id} style={{ borderTop: "1px solid #f1f5f9", background: qt ? "#fdf6f5" : "transparent" }}>
+                              <label style={{ display: "flex", alignItems: "center", gap: 10, padding: "10px 12px", fontSize: 14.5, cursor: "pointer" }}>
+                                <input type="checkbox" checked={esConf(k) || (!qt && sel.includes(k))} onChange={() => alternar(k)} style={{ width: 20, height: 20 }} />
+                                <span style={{ flex: 1 }}>{u.nombre}</span>
+                                {esConf(k) ? <span style={{ fontSize: 11.5, fontWeight: 700, color: "#d4a017", whiteSpace: "nowrap" }}>★ Confirmó</span> : null}
+                                {qt ? <span style={{ fontSize: 11.5, fontWeight: 700, color: "#a32a1f", whiteSpace: "nowrap" }}>No irá</span> : null}
+                              </label>
+                              {qt && (
+                                <div style={{ display: "flex", gap: 6, padding: "0 12px 10px 42px" }}>
+                                  {[
+                                    ["ausente", "Ausente", "#a32a1f", "#fcebea"],
+                                    ["justificado", "Justificado", "#8a5306", "#fbf1de"],
+                                  ].map(([v, l, c, bg]) => (
+                                    <button
+                                      key={v}
+                                      onClick={() => setQuitar((q) => ({ ...q, [k]: v }))}
+                                      style={{ flex: 1, height: 36, borderRadius: 10, border: `1.5px solid ${quitar[k] === v ? c : "#e6ebf2"}`, background: quitar[k] === v ? bg : "#fff", color: quitar[k] === v ? c : "#5b6779", fontSize: 13, fontWeight: 800, cursor: "pointer", fontFamily: "inherit" }}
+                                    >
+                                      {l}
+                                    </button>
+                                  ))}
+                                </div>
+                              )}
+                            </div>
+                          );
+                        })}
                       </div>
                     ))}
                   </div>
                 </div>
               )}
-              {!restringida && <div style={{ padding: "4px 20px 10px", fontSize: 13, color: "#64748b", lineHeight: 1.5 }}>Todos los integrantes verán esta pauta.</div>}
+              {!restringida && !confirmados.length && <div style={{ padding: "4px 20px 10px", fontSize: 13, color: "#64748b", lineHeight: 1.5 }}>Todos los integrantes verán esta pauta.</div>}
               <div style={{ padding: "14px 20px 18px", display: "flex", gap: 8, alignItems: "center" }}>
                 <button onClick={() => setAbierto(false)} style={{ border: "1px solid #e6ebf2", background: "#fff", borderRadius: 12, padding: "12px 16px", fontSize: 14, fontWeight: 700, cursor: "pointer", fontFamily: "inherit" }}>Cancelar</button>
-                <button onClick={guardar} style={{ flex: 1, border: "none", background: "#2f5d9a", color: "#fff", borderRadius: 12, padding: "12px 16px", fontSize: 14, fontWeight: 800, cursor: "pointer", fontFamily: "inherit" }}>{msg || "Guardar"}</button>
+                <button onClick={guardar} style={{ flex: 1, border: "none", background: "#2f5d9a", color: "#fff", borderRadius: 12, padding: "12px 16px", fontSize: 14, fontWeight: 800, cursor: "pointer", fontFamily: "inherit" }}>{guardando ? "Guardando…" : msg || "Guardar"}</button>
               </div>
             </div>
           </div>,
