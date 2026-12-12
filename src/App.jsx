@@ -4209,6 +4209,7 @@ function AppInner() {
       <ControlAccesoAsistencia user={user} members={members} asistencia={asistencia} eventosDb={eventos} listo={firstLoadDone} onSalir={handleSignOut} conv={convData} />
       <ConfirmacionMisa user={user} members={members} asistencia={asistencia} eventosDb={eventos} listo={firstLoadDone} conv={convData} onCambio={recargarConv} />
       <RenovacionServicioIntegrante user={user} members={members} asistencia={asistencia} eventosDb={eventos} listo={firstLoadDone} onSalir={handleSignOut} />
+      <BloqueoManual user={user} onSalir={handleSignOut} />
 
       {/* ── Modal explicativo notificaciones push ── */}
       {showPushModal && !tutoActivo &&
@@ -39774,6 +39775,71 @@ function useDesbloqueos() {
   }, [recargar]);
   return [d, recargar];
 }
+// ── Bloqueo manual (lo pone el admin desde Cuentas) ─────────────────────
+// config "bloqueo_manual_<id>" = { activo: true|false, en }. Silencioso: no se notifica al integrante;
+// solo al intentar usar el portal ve que debe hablar con el Encargado del Coro. No toca asistencia ni convocatorias.
+const MJ_BLOQ_MANUAL = "bloqueo_manual_";
+async function mjCargarBloqueosManuales() {
+  const rows = await mjConfigPorPrefijo(MJ_BLOQ_MANUAL);
+  if (!rows) return null;
+  const mapa = {};
+  rows.forEach((x) => {
+    if (x.value && x.value.activo) mapa[x.key.slice(MJ_BLOQ_MANUAL.length)] = x.value;
+  });
+  return mapa;
+}
+async function mjSetBloqueoManual(memberId, activo) {
+  return setConfig(`${MJ_BLOQ_MANUAL}${memberId}`, JSON.stringify({ activo: !!activo, en: new Date().toISOString() }));
+}
+function BloqueoManual({ user, onSalir }) {
+  const [bloq, setBloq] = useState(false);
+  const exento = !user || !user.id || esCuerdaAdmin(user);
+  useEffect(() => {
+    if (exento) return;
+    let vivo = true;
+    const revisar = () =>
+      mjCargarBloqueosManuales().then((m) => {
+        if (vivo && m) setBloq(!!m[String(user.id)]);
+      });
+    revisar();
+    const alVolver = () => {
+      if (document.visibilityState === "visible") revisar();
+    };
+    document.addEventListener("visibilitychange", alVolver);
+    window.addEventListener("focus", revisar);
+    const t = setInterval(revisar, 5 * 60 * 1000);
+    return () => {
+      vivo = false;
+      document.removeEventListener("visibilitychange", alVolver);
+      window.removeEventListener("focus", revisar);
+      clearInterval(t);
+    };
+  }, [exento, user && user.id]);
+  if (exento || !bloq) return null;
+  const nombre = String(user.nombre || "").split(" ")[0];
+  return createPortal(
+    <div data-bloqueo="1" style={{ position: "fixed", inset: 0, zIndex: 2147483000, background: "linear-gradient(160deg,#0f2744,#1e3a5f 55%,#2a5a9c)", display: "flex", alignItems: "center", justifyContent: "center", padding: 20, fontFamily: "var(--font-sans)" }}>
+      <div style={{ width: "min(440px,100%)", background: "#fff", borderRadius: 24, padding: "30px 26px 24px", textAlign: "center", boxShadow: "0 30px 80px rgba(0,0,0,.35)" }}>
+        <div style={{ width: 58, height: 58, borderRadius: 18, margin: "0 auto", background: "#fcebea", display: "flex", alignItems: "center", justifyContent: "center" }}>
+          <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#c0392b" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+            <rect x="4" y="11" width="16" height="10" rx="2.5" />
+            <path d="M8 11V8a4 4 0 0 1 8 0v3" />
+          </svg>
+        </div>
+        <div style={{ fontSize: 10.5, fontWeight: 800, letterSpacing: ".22em", textTransform: "uppercase", color: "#8a96a8", marginTop: 16 }}>Acceso suspendido</div>
+        <div style={{ fontSize: 22, fontWeight: 800, letterSpacing: "-0.02em", color: "#0f1b2d", marginTop: 6, lineHeight: 1.2 }}>{nombre ? `${nombre}, tu acceso` : "Tu acceso"} está bloqueado</div>
+        <div style={{ fontSize: 14.5, color: "#4b5869", lineHeight: 1.55, marginTop: 10 }}>
+          Para volver a entrar al portal, conversa con el <b>Encargado del Coro</b>.
+        </div>
+        <button onClick={onSalir} style={{ marginTop: 22, width: "100%", height: 48, border: "none", borderRadius: 14, background: "linear-gradient(135deg,#17345c,#2a5a9c)", color: "#fff", fontSize: 15, fontWeight: 800, cursor: "pointer", fontFamily: "inherit" }}>
+          Cerrar sesión
+        </button>
+      </div>
+    </div>,
+    document.body
+  );
+}
+
 // Se muestra a cada integrante al entrar: aviso con 2 ausencias seguidas, bloqueo con 3
 function ControlAccesoAsistencia({ user, members, asistencia, eventosDb, listo, onSalir, conv }) {
   const [gcalListo, setGcalListo] = useState(false);
@@ -41118,6 +41184,26 @@ function AdminCuentas({ members, onReload }) {
   const [msg, setMsg] = useState("");
   const [msgType, setMsgType] = useState("ok"); // "ok" | "error"
   const [confirmBaja, setConfirmBaja] = useState(null); // member id
+  const [confirmBloq, setConfirmBloq] = useState(null); // member id
+  const [bloqueos, setBloqueos] = useState({}); // id -> {activo, en}
+  const [soloBloq, setSoloBloq] = useState(false);
+  useEffect(() => {
+    mjCargarBloqueosManuales().then((m) => m && setBloqueos(m));
+  }, []);
+  const nBloq = members.filter((m) => bloqueos[String(m.id)]).length;
+  const cambiarBloqueo = async (m, activo) => {
+    setSaving(true);
+    const ok = await mjSetBloqueoManual(m.id, activo);
+    setSaving(false);
+    setConfirmBloq(null);
+    if (!ok) return flash("No se pudo guardar el bloqueo. Intenta de nuevo.", "error");
+    const n = { ...bloqueos };
+    if (activo) n[String(m.id)] = { activo: true, en: new Date().toISOString() };
+    else delete n[String(m.id)];
+    setBloqueos(n);
+    if (!activo && soloBloq && !Object.keys(n).length) setSoloBloq(false);
+    flash(activo ? `🔒 ${m.nombre} quedó bloqueado. No se le avisa: lo verá al entrar.` : `✅ ${m.nombre} puede volver a entrar.`);
+  };
 
   const selected = members.find((m) => m.id === selectedId);
 
@@ -41262,8 +41348,9 @@ function AdminCuentas({ members, onReload }) {
           lineHeight: 1.6,
         }}
       >
-        Gestiona las cuentas de los integrantes. Puedes cambiar contraseñas y
-        dar de baja cuentas.
+        Gestiona las cuentas de los integrantes. Puedes cambiar contraseñas,
+        bloquear el acceso (sin avisarle: al entrar se le pide hablar con el
+        Encargado del Coro; su asistencia sigue igual) y dar de baja cuentas.
       </div>
 
       {msg && (
@@ -41296,6 +41383,22 @@ function AdminCuentas({ members, onReload }) {
         >
           Selecciona un integrante
         </label>
+        {nBloq > 0 && (
+          <div style={{ display: "flex", gap: 6, marginBottom: 8 }}>
+            {[
+              [false, `Todos (${members.length})`],
+              [true, `🔒 Bloqueados (${nBloq})`],
+            ].map(([v, t]) => (
+              <button
+                key={String(v)}
+                onClick={() => setSoloBloq(v)}
+                style={{ padding: "5px 12px", borderRadius: 999, border: `1px solid ${soloBloq === v ? C.primary : C.border}`, background: soloBloq === v ? C.primary : "white", color: soloBloq === v ? "white" : C.gray, fontSize: 12, fontWeight: 700, cursor: "pointer" }}
+              >
+                {t}
+              </button>
+            ))}
+          </div>
+        )}
         <div
           style={{
             display: "flex",
@@ -41308,9 +41411,11 @@ function AdminCuentas({ members, onReload }) {
             padding: 8,
           }}
         >
-          {members.map((m) => {
+          {members.filter((m) => !soloBloq || bloqueos[String(m.id)]).map((m) => {
             const cc = CUERDAS[m.cuerda] || C.primary;
             const inactivo = m.activo === false;
+            const bloq = !!bloqueos[String(m.id)];
+            const puedeBloq = !inactivo && !esCuerdaAdmin(m);
             const sel = selectedId === m.id;
             return (
               <div
@@ -41379,12 +41484,51 @@ function AdminCuentas({ members, onReload }) {
                         BAJA
                       </span>
                     )}
+                    {bloq && !inactivo && (
+                      <span style={{ fontSize: 10, color: "#a32a1f", background: "#fcebea", borderRadius: 999, padding: "1px 7px", fontWeight: 800 }}>
+                        BLOQUEADO
+                      </span>
+                    )}
                   </div>
                   <div style={{ fontSize: 11, color: cc }}>
                     {rolFullLabel(m)}
                   </div>
                 </div>
-                {inactivo ? (
+                {puedeBloq && confirmBaja !== m.id && (
+                  confirmBloq === m.id ? (
+                    <div style={{ display: "flex", gap: 4 }} onClick={(e) => e.stopPropagation()}>
+                      <button
+                        onClick={() => cambiarBloqueo(m, true)}
+                        disabled={saving}
+                        style={{ padding: "4px 10px", borderRadius: 10, border: "1px solid #0f2744", background: "#0f2744", color: "white", fontSize: 11, fontWeight: 700, cursor: "pointer" }}
+                      >
+                        Confirmar bloqueo
+                      </button>
+                      <button
+                        onClick={() => setConfirmBloq(null)}
+                        style={{ padding: "4px 8px", borderRadius: 10, border: `1px solid ${C.border}`, background: "white", color: C.gray, fontSize: 11, cursor: "pointer" }}
+                      >
+                        Cancelar
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        if (bloq) cambiarBloqueo(m, false);
+                        else {
+                          setConfirmBaja(null);
+                          setConfirmBloq(m.id);
+                        }
+                      }}
+                      disabled={saving}
+                      style={{ padding: "4px 10px", borderRadius: 10, border: `1px solid ${bloq ? C.primary : "#0f2744"}`, background: bloq ? C.primaryLight : "white", color: bloq ? C.primary : "#0f2744", fontSize: 11, fontWeight: 700, cursor: "pointer", whiteSpace: "nowrap" }}
+                    >
+                      {bloq ? "Desbloquear" : "🔒 Bloquear"}
+                    </button>
+                  )
+                )}
+                {confirmBloq === m.id ? null : inactivo ? (
                   <button
                     onClick={(e) => {
                       e.stopPropagation();
@@ -41444,6 +41588,7 @@ function AdminCuentas({ members, onReload }) {
                   <button
                     onClick={(e) => {
                       e.stopPropagation();
+                      setConfirmBloq(null);
                       setConfirmBaja(m.id);
                     }}
                     style={{
