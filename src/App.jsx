@@ -36694,16 +36694,19 @@ function PautaMisa({ pautas, members, user, onReload, deepPautaId }) {
         }
         action={
           isAdmin && (
-            <Btn
-              onClick={() => {
-                setForm(emptyPauta);
-                setCanciones([]);
-                setTituloMode("select");
-                setMode("new");
-              }}
-            >
-              + Nueva Pauta
-            </Btn>
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap", justifyContent: "flex-end" }}>
+              {user?.cuerda === "Admin" && !esMus && <BotonPautaSacerdote />}
+              <Btn
+                onClick={() => {
+                  setForm(emptyPauta);
+                  setCanciones([]);
+                  setTituloMode("select");
+                  setMode("new");
+                }}
+              >
+                + Nueva Pauta
+              </Btn>
+            </div>
           )
         }
       />
@@ -47139,6 +47142,138 @@ function MjIconoRespuesta({ r }) {
 function MjEtiquetaEncargado() {
   return <span style={{ display: "inline-block", marginLeft: 8, padding: "2px 8px", borderRadius: 999, background: "#1e3a5f", color: "#fff", fontSize: 10.5, fontWeight: 800, letterSpacing: ".02em", verticalAlign: "middle", whiteSpace: "nowrap" }}>Encargado Coro</span>;
 }
+// ── Pauta para el sacerdote (link fijo: /?lista=cantos, sin login) ──
+// Solo la próxima misa publicada: datos de la misa + momento litúrgico y nombre del canto (sin letras, audios ni PDF)
+const MJ_LINK_SACERDOTE = "https://coromisionerosdejesus.cl/?lista=cantos";
+function mjEsPautaSacerdote() {
+  try {
+    return new URLSearchParams(window.location.search).get("lista") === "cantos";
+  } catch (e) {
+    return false;
+  }
+}
+async function mjDatosPautaSacerdote() {
+  const h = { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_SERVICE_KEY || SUPABASE_KEY}` };
+  const get = async (q) => {
+    const r = await fetch(`${SUPABASE_URL}/rest/v1/${q}`, { headers: h, cache: "no-store" });
+    if (!r.ok) throw new Error(String(r.status));
+    return r.json();
+  };
+  const hoy = mjHoyISO();
+  const [pautas, accesos] = await Promise.all([
+    get(`pautas_misa?select=*&publicada=eq.true&fecha=gte.${hoy}&order=fecha.asc&limit=10`),
+    get(`config?select=key,value&key=like.${encodeURIComponent("pauta_acceso_")}*`).catch(() => []),
+  ]);
+  // Las pautas privadas del músico no son del coro
+  const musico = new Set();
+  (Array.isArray(accesos) ? accesos : []).forEach((x) => {
+    try {
+      const v = typeof x.value === "string" ? JSON.parse(x.value) : x.value;
+      if (v && v.musico) musico.add(String(x.key).slice("pauta_acceso_".length));
+    } catch (e) {}
+  });
+  const pauta = (Array.isArray(pautas) ? pautas : []).find((p) => !musico.has(String(p.id)));
+  if (!pauta) return { pauta: null };
+  let liturgia = "";
+  try {
+    const r = await get(`config?select=value&key=eq.${encodeURIComponent(`pauta_liturgia_${pauta.id}`)}&limit=1`);
+    if (Array.isArray(r) && r[0]) liturgia = mjLeerLiturgia(r[0].value);
+  } catch (e) {}
+  return { pauta, liturgia };
+}
+function PautaSacerdote() {
+  const [estado, setEstado] = useState({ cargando: true });
+  useEffect(() => {
+    mjDatosPautaSacerdote()
+      .then((d) => setEstado(d))
+      .catch(() => setEstado({ error: true }));
+  }, []);
+  const NAVY = "#1e3a5f";
+  const MUTED = "#6b7686";
+  const LINE = "#e6ebf2";
+  const p = estado.pauta;
+  const cs = p ? mjCancionesDe(p).filter((c) => c && (c.cancion || "").trim()) : [];
+  const momento = (c) => {
+    const o = String(c.orden == null ? "" : c.orden).trim();
+    return o && !/^\d+$/.test(o) ? o : "";
+  };
+  const fechaTxt = p && p.fecha ? new Date(p.fecha + "T00:00:00").toLocaleDateString("es-CL", { weekday: "long", day: "numeric", month: "long", year: "numeric" }) : "";
+  const fecha = fechaTxt ? fechaTxt.charAt(0).toUpperCase() + fechaTxt.slice(1) : "";
+  const hora = p && p.hora ? String(p.hora).slice(0, 5) : "";
+  return (
+    <div style={{ position: "fixed", inset: 0, overflowY: "auto", WebkitOverflowScrolling: "touch", zIndex: 1, background: "#f4f6fa", fontFamily: "var(--font-sans, Inter, system-ui, -apple-system, Segoe UI, sans-serif)", color: "#0f1b2d", padding: "24px 16px 40px", boxSizing: "border-box" }}>
+      <div style={{ maxWidth: 560, margin: "0 auto" }}>
+        <div style={{ textAlign: "center", marginBottom: 18 }}>
+          <img src="/logo-coro-mj-oficial.jpg" alt="Coro Misioneros de Jesús" style={{ height: 64, width: "auto", display: "inline-block", borderRadius: 12 }} />
+          <div style={{ fontSize: 10.5, fontWeight: 800, letterSpacing: ".22em", textTransform: "uppercase", color: "#8a96a8", marginTop: 8 }}>Coro Misioneros de Jesús</div>
+          <div style={{ fontSize: 22, fontWeight: 800, letterSpacing: "-0.02em", color: NAVY, marginTop: 4 }}>Cantos de la Misa</div>
+        </div>
+        {estado.cargando ? (
+          <div style={{ textAlign: "center", color: MUTED, fontSize: 14, padding: 30 }}>Cargando…</div>
+        ) : estado.error ? (
+          <div style={{ textAlign: "center", color: MUTED, fontSize: 14, padding: 30 }}>No se pudo cargar la pauta. Revise su conexión e intente de nuevo.</div>
+        ) : !p ? (
+          <div style={{ background: "#fff", border: `1px solid ${LINE}`, borderRadius: 18, padding: "26px 20px", textAlign: "center", color: MUTED, fontSize: 14.5, lineHeight: 1.5 }}>
+            La pauta de la próxima misa aún no está publicada.
+          </div>
+        ) : (
+          <div style={{ background: "#fff", border: `1px solid ${LINE}`, borderRadius: 20, overflow: "hidden", boxShadow: "0 1px 3px rgba(15,27,45,.04)" }}>
+            <div style={{ padding: "18px 20px 16px", borderBottom: `1px solid ${LINE}` }}>
+              <div style={{ fontSize: 19, fontWeight: 800, letterSpacing: "-0.015em", color: "#0f1b2d" }}>{p.titulo || "Santa Misa"}</div>
+              {estado.liturgia ? <div style={{ fontSize: 14, fontWeight: 600, color: NAVY, marginTop: 3, fontStyle: "italic" }}>{estado.liturgia}</div> : null}
+              <div style={{ display: "flex", flexDirection: "column", gap: 4, marginTop: 10, fontSize: 13.5, color: "#3c4858" }}>
+                {fecha ? <div>📅 {fecha}{hora ? ` · ${hora} h` : ""}</div> : null}
+                {p.lugar ? <div>📍 {p.lugar}</div> : null}
+              </div>
+            </div>
+            {cs.length === 0 ? (
+              <div style={{ padding: 20, fontSize: 14, color: MUTED, textAlign: "center" }}>Esta pauta aún no tiene cantos.</div>
+            ) : (
+              <ol style={{ listStyle: "none", margin: 0, padding: 0 }}>
+                {cs.map((c, i) => (
+                  <li key={i} style={{ display: "flex", gap: 12, alignItems: "baseline", padding: "12px 20px", borderTop: i ? "1px solid #f0f3f8" : "none" }}>
+                    <span style={{ width: 20, flexShrink: 0, fontSize: 12, fontWeight: 800, color: "#9aa6b8", textAlign: "right" }}>{i + 1}</span>
+                    <span style={{ flex: 1, minWidth: 0 }}>
+                      {momento(c) ? <span style={{ display: "block", fontSize: 10.5, fontWeight: 800, letterSpacing: ".12em", textTransform: "uppercase", color: NAVY }}>{momento(c)}</span> : null}
+                      <span style={{ display: "block", fontSize: 15.5, fontWeight: 650, color: "#0f1b2d", lineHeight: 1.35 }}>{c.cancion}</span>
+                    </span>
+                  </li>
+                ))}
+              </ol>
+            )}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+// Botón (solo admin) para enviar el link fijo al sacerdote
+function BotonPautaSacerdote() {
+  const [ok, setOk] = useState(false);
+  const enviar = async () => {
+    const texto = "Cantos de la próxima misa (Coro Misioneros de Jesús): " + MJ_LINK_SACERDOTE;
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: "Cantos de la Misa", text: texto });
+        return;
+      }
+    } catch (e) {
+      if (e && e.name === "AbortError") return;
+    }
+    try {
+      await navigator.clipboard.writeText(MJ_LINK_SACERDOTE);
+      setOk(true);
+      setTimeout(() => setOk(false), 2000);
+    } catch (e) {
+      window.prompt("Copia el link:", MJ_LINK_SACERDOTE);
+    }
+  };
+  return (
+    <button onClick={enviar} style={{ border: "1px solid #dbe4f0", background: "#fff", color: "#1e3a5f", borderRadius: 12, padding: "9px 14px", fontSize: 13, fontWeight: 700, cursor: "pointer", fontFamily: "inherit", whiteSpace: "nowrap" }}>
+      {ok ? "¡Link copiado!" : "✉️ Pauta para el sacerdote"}
+    </button>
+  );
+}
 // ── Lista pública de % de asistencia (link fijo: /?lista=asistencia, sin login) ──
 const MJ_LINK_ASISTENCIA = "https://coromisionerosdejesus.cl/?lista=asistencia";
 function mjEsAsistenciaPublica() {
@@ -55592,6 +55727,7 @@ export default function App() {
   try {
     misaId = new URLSearchParams(window.location.search).get("misa");
   } catch (e) {}
+  if (mjEsPautaSacerdote()) return <PautaSacerdote />;
   return misaId ? <MisaPublica id={misaId} /> : <AppPrincipal />;
 }
 
