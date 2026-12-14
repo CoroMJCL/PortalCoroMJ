@@ -47249,6 +47249,11 @@ function PautaSacerdote() {
             )}
           </div>
         )}
+        <div style={{ textAlign: "center", marginTop: 26, paddingTop: 16, borderTop: `1px solid ${LINE}`, fontSize: 13, lineHeight: 1.7, color: MUTED }}>
+          <div style={{ fontWeight: 700, color: "#0f1b2d" }}>Máximo Henríquez <span style={{ fontWeight: 500, color: MUTED }}>(Director Coro)</span></div>
+          <a href="https://www.coromisionerosdejesus.cl" target="_blank" rel="noopener noreferrer" style={{ color: NAVY, textDecoration: "none", fontWeight: 600, display: "block" }}>www.coromisionerosdejesus.cl</a>
+          <a href="https://www.instagram.com/coromjesus" target="_blank" rel="noopener noreferrer" style={{ color: NAVY, textDecoration: "none", fontWeight: 600, display: "block" }}>Instagram @coromjesus</a>
+        </div>
       </div>
     </div>
   );
