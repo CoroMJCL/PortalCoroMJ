@@ -34735,6 +34735,14 @@ function PautaMisa({ pautas, members, user, onReload, deepPautaId }) {
     setCanciones(copy.map((c, i) => ({ ...c, n: String(i + 1) })));
   }
 
+  function moverFila(idx, dir) {
+    const j = idx + dir;
+    if (j < 0 || j >= canciones.length) return;
+    const copy = [...canciones];
+    [copy[idx], copy[j]] = [copy[j], copy[idx]];
+    setCanciones(copy.map((c, i) => ({ ...c, n: String(i + 1) })));
+  }
+
   function removeFila(idx) {
     const copy = canciones.filter((_, i) => i !== idx);
     setCanciones(copy.map((c, i) => ({ ...c, n: String(i + 1) })));
@@ -35783,6 +35791,16 @@ function PautaMisa({ pautas, members, user, onReload, deepPautaId }) {
                           gap: 3,
                         }}
                       >
+                        <button
+                          type="button"
+                          onClick={() => moverFila(i, -1)}
+                          disabled={i === 0}
+                          title="Subir"
+                          aria-label="Subir"
+                          style={{ width: 28, height: 24, display: "flex", alignItems: "center", justifyContent: "center", border: "1px solid rgba(60,60,67,0.15)", borderRadius: 7, background: "white", color: i === 0 ? "#d1d5db" : "#1e3a5f", fontSize: 11, cursor: i === 0 ? "default" : "pointer", padding: 0, touchAction: "manipulation" }}
+                        >
+                          ▲
+                        </button>
                         <span
                           style={{
                             fontSize: 12,
@@ -35794,6 +35812,16 @@ function PautaMisa({ pautas, members, user, onReload, deepPautaId }) {
                         >
                           {c.n}
                         </span>
+                        <button
+                          type="button"
+                          onClick={() => moverFila(i, 1)}
+                          disabled={i === canciones.length - 1}
+                          title="Bajar"
+                          aria-label="Bajar"
+                          style={{ width: 28, height: 24, display: "flex", alignItems: "center", justifyContent: "center", border: "1px solid rgba(60,60,67,0.15)", borderRadius: 7, background: "white", color: i === canciones.length - 1 ? "#d1d5db" : "#1e3a5f", fontSize: 11, cursor: i === canciones.length - 1 ? "default" : "pointer", padding: 0, touchAction: "manipulation" }}
+                        >
+                          ▼
+                        </button>
                       </div>
                     </td>
                     <td style={tdEditStyle}>
