@@ -47226,6 +47226,12 @@ function PautaSacerdote() {
                 {p.lugar ? <div>📍 {p.lugar}</div> : null}
               </div>
             </div>
+            {String(p.notas || "").trim() ? (
+              <div style={{ padding: "14px 20px", borderBottom: `1px solid ${LINE}`, background: "#fafbfd" }}>
+                <div style={{ fontSize: 10.5, fontWeight: 800, letterSpacing: ".12em", textTransform: "uppercase", color: NAVY, marginBottom: 6 }}>Notas</div>
+                <div style={{ fontSize: 14, lineHeight: 1.55, color: "#3c4858" }}>{renderNotas(p.notas)}</div>
+              </div>
+            ) : null}
             {cs.length === 0 ? (
               <div style={{ padding: 20, fontSize: 14, color: MUTED, textAlign: "center" }}>Esta pauta aún no tiene cantos.</div>
             ) : (
