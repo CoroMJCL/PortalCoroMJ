@@ -34710,16 +34710,22 @@ function PautaMisa({ pautas, members, user, onReload, deepPautaId }) {
     pendiente: false,
   };
 
+  // En celular el formulario se apila (antes eran 6 columnas y no se podía leer ni escribir).
+  const pfMovil = typeof window !== "undefined" && window.innerWidth <= 700;
   const inp = {
-    padding: "8px 12px",
+    padding: pfMovil ? "11px 12px" : "8px 12px",
     borderRadius: 10,
     border: `1px solid ${C.border}`,
-    fontSize: 13,
+    fontSize: pfMovil ? 16 : 13, // 16px evita el zoom automático de iOS al escribir
     outline: "none",
     width: "100%",
+    minWidth: 0,
     boxSizing: "border-box",
     background: "white",
+    color: C.dark,
   };
+  const pfFull = pfMovil ? { gridColumn: "1 / -1", minWidth: 0 } : { minWidth: 0 };
+  const pfCelda = { minWidth: 0 };
 
   function addFila(afterIdx) {
     const nueva = { ...emptyCancion, n: String(canciones.length + 1) };
@@ -35144,8 +35150,9 @@ function PautaMisa({ pautas, members, user, onReload, deepPautaId }) {
           style={{
             display: "flex",
             alignItems: "center",
-            gap: 12,
-            marginBottom: 20,
+            flexWrap: "wrap",
+            gap: pfMovil ? 8 : 12,
+            marginBottom: pfMovil ? 14 : 20,
           }}
         >
           <button
@@ -35158,6 +35165,7 @@ function PautaMisa({ pautas, members, user, onReload, deepPautaId }) {
               cursor: "pointer",
               fontSize: 13,
               color: C.gray,
+              whiteSpace: "nowrap",
             }}
           >
             ← Volver
@@ -35165,10 +35173,11 @@ function PautaMisa({ pautas, members, user, onReload, deepPautaId }) {
           <h2
             style={{
               fontFamily: "var(--font-display)",
-              fontSize: 18,
+              fontSize: pfMovil ? 17 : 18,
               fontWeight: 600,
               color: C.dark,
               margin: 0,
+              whiteSpace: "nowrap",
             }}
           >
             {mode === "edit" ? "✏️ Editar Pauta" : "🎼 Nueva Pauta de Misa"}
@@ -35176,10 +35185,10 @@ function PautaMisa({ pautas, members, user, onReload, deepPautaId }) {
           <button
             type="button"
             onClick={() => setTutoPauta(true)}
-            style={{ marginLeft: "auto", display: "inline-flex", alignItems: "center", gap: 7, height: 34, padding: "0 13px", border: "1px solid #e3e9f2", borderRadius: 999, background: "#fff", color: "#0f2744", fontFamily: "inherit", fontSize: 12.5, fontWeight: 800, cursor: "pointer" }}
+            style={{ marginLeft: "auto", display: "inline-flex", alignItems: "center", gap: 7, height: 34, padding: "0 13px", border: "1px solid #e3e9f2", borderRadius: 999, background: "#fff", color: "#0f2744", fontFamily: "inherit", fontSize: 12.5, fontWeight: 800, cursor: "pointer", whiteSpace: "nowrap" }}
           >
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="9" /><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17h.01" /></svg>
-            ¿Cómo crear una pauta?
+            {pfMovil ? "Ayuda" : "¿Cómo crear una pauta?"}
           </button>
         </div>
         {mode === "new" && origenEnsayo && canciones.some((c) => !c.orden) && (
@@ -35218,12 +35227,12 @@ function PautaMisa({ pautas, members, user, onReload, deepPautaId }) {
           <div
             style={{
               display: "grid",
-              gridTemplateColumns: "2fr 1fr 1fr 1fr",
-              gap: 10,
-              marginBottom: 10,
+              gridTemplateColumns: pfMovil ? "1fr 1fr" : "2fr 1fr 1fr 1fr",
+              gap: pfMovil ? 12 : 10,
+              marginBottom: pfMovil ? 12 : 10,
             }}
           >
-            <div>
+            <div style={pfFull}>
               <label
                 style={{
                   display: "block",
@@ -35286,7 +35295,7 @@ function PautaMisa({ pautas, members, user, onReload, deepPautaId }) {
                 </select>
               )}
             </div>
-            <div>
+            <div style={pfFull}>
               <label style={{ display: "block", fontSize: 11, fontWeight: 500, color: C.gray, marginBottom: 4 }}>
                 Título litúrgico (opcional)
               </label>
@@ -35299,7 +35308,7 @@ function PautaMisa({ pautas, members, user, onReload, deepPautaId }) {
                 style={inp}
               />
             </div>
-            <div>
+            <div style={pfCelda}>
               <label
                 style={{
                   display: "block",
@@ -35321,7 +35330,7 @@ function PautaMisa({ pautas, members, user, onReload, deepPautaId }) {
                 style={inp}
               />
             </div>
-            <div>
+            <div style={pfCelda}>
               <label
                 style={{
                   display: "block",
@@ -35342,7 +35351,7 @@ function PautaMisa({ pautas, members, user, onReload, deepPautaId }) {
                 style={inp}
               />
             </div>
-            <div>
+            <div style={pfCelda}>
               <label
                 style={{
                   display: "block",
@@ -35367,7 +35376,7 @@ function PautaMisa({ pautas, members, user, onReload, deepPautaId }) {
               </select>
             </div>
             {/* ── Tipo de pauta (grupo / parroquial) ── */}
-            <div>
+            <div style={pfCelda}>
               <label
                 style={{
                   display: "block",
