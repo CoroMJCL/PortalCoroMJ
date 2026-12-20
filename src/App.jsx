@@ -1,4 +1,14 @@
 import { useState, useEffect, useRef, useCallback, useMemo, Component } from "react";
+import {
+  tieneFechaToma,
+  segundosFoto,
+  ordenarPorFecha,
+  textoFecha,
+  segAInput,
+  inputASeg,
+  fechaDeArchivo,
+  fechaDeUrl,
+} from "./fechaFoto";
 import { EscuelaCanto } from "./EscuelaCanto";
 import Landing from "./Landing";
 import { versionActual, versionPublicada } from "./ActualizacionApp";
@@ -8172,7 +8182,63 @@ function abrirAdminEn(tab, setSection) {
   setSection("admin");
 }
 
-function GaleriaWidget({ fotos, setSection, isAdmin }) {
+// Fotos ordenadas por la fecha en que fueron tomadas (más nuevas primero).
+// Con el admin conectado, lee la fecha dentro de cada foto que aún no la tiene y la guarda.
+function useFotosPorFecha(fotos, isAdmin) {
+  const [fechas, setFechas] = useState({});
+  useEffect(() => {
+    if (!isAdmin) return;
+    let vivo = true;
+    let revisadas = [];
+    try {
+      revisadas = JSON.parse(localStorage.getItem("gal_sin_fecha") || "[]");
+    } catch {}
+    (async () => {
+      for (const f of fotos || []) {
+        if (!vivo) return;
+        if (!f.url || tieneFechaToma(f) || revisadas.includes(f.url)) continue;
+        try {
+          const seg = await fechaDeUrl(normalizarUrlFoto(f.url));
+          if (!vivo) return;
+          if (!seg) {
+            revisadas.push(f.url);
+            try {
+              localStorage.setItem("gal_sin_fecha", JSON.stringify(revisadas));
+            } catch {}
+            continue;
+          }
+          setFechas((p) => ({ ...p, [f.id]: { url: f.url, orden: seg } }));
+          await fetch(`${SUPABASE_URL}/rest/v1/galeria?id=eq.${f.id}`, {
+            method: "PATCH",
+            headers: {
+              apikey: SUPABASE_KEY,
+              Authorization: `Bearer ${_authToken || SUPABASE_KEY}`,
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({ orden: seg }),
+          });
+        } catch {}
+      }
+    })();
+    return () => {
+      vivo = false;
+    };
+  }, [fotos, isAdmin]);
+  return useMemo(
+    () =>
+      ordenarPorFecha(
+        (fotos || []).map((f) =>
+          !tieneFechaToma(f) && fechas[f.id] && fechas[f.id].url === f.url
+            ? { ...f, orden: fechas[f.id].orden }
+            : f
+        )
+      ),
+    [fotos, fechas]
+  );
+}
+
+function GaleriaWidget({ fotos: fotosSinOrden, setSection, isAdmin }) {
+  const fotos = useFotosPorFecha(fotosSinOrden, isAdmin);
   const [idx, setIdx] = useState(0);
   const [lightbox, setLightbox] = useState(false);
 
@@ -45824,13 +45890,7 @@ function AdminGaleria({ fotos, onReload }) {
     boxSizing: "border-box",
   };
 
-  const sorted = [...fotos].sort((a, b) => {
-    const oa = a.orden ?? 999,
-      ob = b.orden ?? 999;
-    return oa !== ob
-      ? oa - ob
-      : new Date(a.created_at) - new Date(b.created_at);
-  });
+  const sorted = useFotosPorFecha(fotos, true);
 
   const fileInputRef = useRef(null);
   const [uploading, setUploading] = useState(false);
@@ -45857,7 +45917,8 @@ function AdminGaleria({ fotos, onReload }) {
       );
       if (!res.ok) throw new Error("Error subiendo archivo");
       const publicUrl = `${SUPABASE_URL}/storage/v1/object/public/fotos/${path}`;
-      setForm((p) => ({ ...p, url: publicUrl }));
+      const seg = await fechaDeArchivo(file);
+      setForm((p) => ({ ...p, url: publicUrl, orden: seg || 0 }));
     } catch (e) {
       alert("Error subiendo: " + e.message);
     }
@@ -45927,7 +45988,7 @@ function AdminGaleria({ fotos, onReload }) {
             {fotos.length} fotografías
           </span>
           <span style={{ fontSize: 11, color: C.gray, marginLeft: 8 }}>
-            · Orden menor = aparece primero
+            · Se ordenan solas por fecha, las más nuevas primero
           </span>
         </div>
         <Btn onClick={() => setShowForm((p) => !p)}>+ Nueva foto</Btn>
@@ -46024,7 +46085,7 @@ function AdminGaleria({ fotos, onReload }) {
           <div
             style={{
               display: "grid",
-              gridTemplateColumns: "1fr 1fr 80px",
+              gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))",
               gap: 8,
               marginBottom: 8,
             }}
@@ -46046,14 +46107,15 @@ function AdminGaleria({ fotos, onReload }) {
               style={inputS}
             />
             <input
-              type="number"
-              placeholder="Orden"
-              value={form.orden}
-              onChange={(e) =>
-                setForm((p) => ({ ...p, orden: e.target.value }))
-              }
+              type="date"
+              value={segAInput(form.orden)}
+              onChange={(e) => {
+                const v = e.target.value;
+                setForm((p) => ({ ...p, orden: inputASeg(v, p.orden) }));
+              }}
               style={inputS}
-              title="Orden (menor = primero)"
+              title="Fecha en que se tomó la foto"
+              aria-label="Fecha en que se tomó la foto"
             />
           </div>
 
@@ -46103,15 +46165,28 @@ function AdminGaleria({ fotos, onReload }) {
                   }
                   style={{ ...inputS, marginBottom: 6 }}
                 />
-                <input
-                  type="number"
-                  placeholder="Orden"
-                  value={editData.orden}
-                  onChange={(e) =>
-                    setEditData((d) => ({ ...d, orden: e.target.value }))
-                  }
-                  style={{ ...inputS, marginBottom: 8 }}
-                />
+                <label
+                  style={{
+                    display: "block",
+                    fontSize: 11,
+                    color: C.gray,
+                    marginBottom: 8,
+                  }}
+                >
+                  Fecha de la foto
+                  <input
+                    type="date"
+                    value={segAInput(editData.orden)}
+                    onChange={(e) => {
+                      const v = e.target.value;
+                      setEditData((d) => ({
+                        ...d,
+                        orden: inputASeg(v, d.orden),
+                      }));
+                    }}
+                    style={{ ...inputS, marginTop: 4 }}
+                  />
+                </label>
                 <div style={{ display: "flex", gap: 6 }}>
                   <Btn
                     style={{ fontSize: 11, padding: "5px 10px" }}
@@ -46162,7 +46237,9 @@ function AdminGaleria({ fotos, onReload }) {
                       fontWeight: 700,
                     }}
                   >
-                    #{f.orden ?? 0}
+                    {tieneFechaToma(f)
+                      ? textoFecha(segundosFoto(f))
+                      : `Subida ${textoFecha(segundosFoto(f))}`}
                   </div>
                 </div>
                 {f.titulo && (
