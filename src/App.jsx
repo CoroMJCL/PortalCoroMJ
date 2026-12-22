@@ -41526,11 +41526,10 @@ const CR_CSS = `
 .crd-full .crd{width:var(--w);height:100%;margin:0;border-radius:0;box-shadow:none;flex-shrink:0}
 .crd-full .crd-foto,.crd-full .crd-lado{height:calc(100% - var(--mm)*40)}
 .crd-full .crd-foto img.fija{object-position:50% 35%}
-.crd-full .crd-pie{top:auto;bottom:calc(var(--mm)*5);width:calc(var(--mm)*36);display:flex;flex-direction:column;justify-content:center;height:calc(var(--mm)*31)}
-.crd-full .crd-n1,.crd-full .crd-n2{font-size:1.06em}
+.crd-full .crd-pie{top:auto;bottom:calc(var(--mm)*5);width:calc(var(--mm)*26.5);display:flex;flex-direction:column;justify-content:center;height:calc(var(--mm)*31)}
 .crd-full .crd-c{font-size:calc(var(--mm)*3.7)}
 .crd-full .crd-ondas{height:calc(var(--mm)*40)}
-.crd-full .crd-logo{height:calc(var(--mm)*21);bottom:calc(var(--mm)*6.5)}
+.crd-full .crd-logo{height:calc(var(--mm)*20);bottom:calc(var(--mm)*6.5)}
 .crd-x{position:absolute;top:calc(env(safe-area-inset-top) + 12px);right:12px;width:46px;height:46px;border:none;border-radius:50%;background:rgba(15,27,45,.55);color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;z-index:2}
 .crd-btn{width:100%;box-sizing:border-box;display:flex;align-items:center;gap:13px;border:1px solid #e4dccb;border-radius:18px;background:linear-gradient(100deg,#fff 55%,#fbf6ea);padding:11px 14px;margin-bottom:14px;font:inherit;font-family:var(--font-sans);text-align:left;cursor:pointer;color:#0f1b2d;box-shadow:0 4px 14px rgba(20,40,63,.05)}
 .crd-mini{position:relative;width:32px;height:46px;border-radius:6px;overflow:hidden;flex-shrink:0;background:#fff;box-shadow:0 0 0 1px #ddd3bf,0 4px 10px rgba(20,40,63,.14)}
@@ -41546,8 +41545,8 @@ const CR_CSS = `
 .crd-lado:after{content:"";position:absolute;right:calc(var(--mm)*1.6);top:calc(var(--mm)*4);bottom:calc(var(--mm)*4);width:calc(var(--mm)*.35);background:linear-gradient(180deg,#8f6b3a,#e7cf9f 45%,#b08a52 70%,#8f6b3a)}
 .crd-foto{position:absolute;right:0;top:0;width:calc(var(--mm)*40);height:calc(var(--mm)*53.34);border-bottom-left-radius:calc(var(--mm)*7);overflow:hidden;background:#e9edf2}
 .crd-foto>svg,.crd-foto>img.fija{width:100%;height:100%;display:block;object-fit:cover}
-.crd-pie{position:absolute;left:calc(var(--mm)*4.6);top:calc(var(--mm)*57.6);width:calc(var(--mm)*33)}
-.crd-n1,.crd-n2{display:block;line-height:1.08;letter-spacing:-.025em;white-space:nowrap}
+.crd-pie{position:absolute;left:calc(var(--mm)*4.6);top:calc(var(--mm)*57.6);width:calc(var(--mm)*28.5);font-size:calc(var(--mm)*4.4)}
+.crd-n1,.crd-n2{display:block;width:max-content;line-height:1.08;letter-spacing:-.025em;white-space:nowrap}
 .crd-n1{font-weight:500;color:#3b4a60}
 .crd-n2{font-weight:800}
 .crd-c{display:block;margin-top:calc(var(--mm)*2.6);font-size:calc(var(--mm)*3.1);font-weight:700;line-height:1.2;color:#94703c}
@@ -41577,7 +41576,24 @@ function crRol(m) {
 function CredencialCoro({ m, ancho = 280, children }) {
   const [n1, ...resto] = mjNombreApellido(m.nombre).split(" ");
   const n2 = resto.join(" ");
-  const tam = Math.min(5.9, 53 / Math.max(n1.length, n2.length, 1)); // que la palabra más larga quepa junto al logo
+  const pie = useRef(null);
+  // Tamaño del nombre: se mide con la letra real y se achica hasta dejar aire antes del logo
+  useEffect(() => {
+    let vivo = true;
+    const ajustar = () => {
+      const el = pie.current;
+      if (!vivo || !el) return;
+      const mm = ancho / 54;
+      el.style.fontSize = `${5.4 * mm}px`;
+      const largo = Math.max(...[...el.querySelectorAll(".crd-n1,.crd-n2")].map((x) => x.offsetWidth));
+      if (largo > el.clientWidth) el.style.fontSize = `${Math.floor(((5.4 * mm * el.clientWidth) / largo) * 100) / 100}px`;
+    };
+    ajustar();
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(ajustar);
+    return () => {
+      vivo = false;
+    };
+  }, [ancho, n1, n2]);
   const rol = crRol(m);
   return (
     <div className="crd" style={{ "--mm": `${ancho / 54}px` }}>
@@ -41590,7 +41606,7 @@ function CredencialCoro({ m, ancho = 280, children }) {
           <svg viewBox="0 0 60 80" aria-hidden="true"><circle cx="30" cy="33" r="12" fill="#c5ceda" /><path d="M6 80c0-17 10-28 24-28s24 11 24 28z" fill="#c5ceda" /></svg>
         )}
       </div>
-      <div className="crd-pie" style={{ fontSize: `calc(var(--mm) * ${tam})` }}>
+      <div className="crd-pie" ref={pie}>
         <span className="crd-n1">{n1}</span>
         <span className="crd-n2">{n2}</span>
         <span className="crd-c">{rol}</span>
