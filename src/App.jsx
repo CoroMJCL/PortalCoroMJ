@@ -41511,7 +41511,21 @@ async function crSubir(mid, blob, anterior) {
   return v;
 }
 const CR_CSS = `
-.cr-marco{position:relative;width:228px;height:304px;margin:14px auto 0;border-radius:14px;overflow:hidden;background:#dfe5ee;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
+.crd{position:relative;width:calc(var(--mm)*54);height:calc(var(--mm)*86);box-sizing:border-box;margin:14px auto 0;background:linear-gradient(180deg,#fbfaf7 0%,#fff 70%);border-radius:calc(var(--mm)*3.2);overflow:hidden;box-shadow:0 0 0 1px #e4dfd4,0 2px 4px rgba(30,40,60,.08),0 18px 40px rgba(20,40,63,.2);font-family:var(--font-sans);text-align:left;color:#14233a}
+.crd-ondas{position:absolute;left:0;right:0;bottom:0;width:100%;height:calc(var(--mm)*36);pointer-events:none;-webkit-mask-image:radial-gradient(ellipse 34% 48% at 83% 63%,transparent 62%,#000 100%);mask-image:radial-gradient(ellipse 34% 48% at 83% 63%,transparent 62%,#000 100%)}
+.crd-lado{position:absolute;left:0;top:0;width:calc(var(--mm)*14);height:calc(var(--mm)*53.34);display:flex;align-items:center;justify-content:center}
+.crd-lado span{writing-mode:vertical-rl;transform:rotate(180deg);white-space:nowrap;font-size:calc(var(--mm)*2.55);font-weight:700;letter-spacing:.13em;color:#1e3a5f}
+.crd-lado:after{content:"";position:absolute;right:calc(var(--mm)*1.6);top:calc(var(--mm)*4);bottom:calc(var(--mm)*4);width:calc(var(--mm)*.35);background:linear-gradient(180deg,#8f6b3a,#e7cf9f 45%,#b08a52 70%,#8f6b3a)}
+.crd-foto{position:absolute;right:0;top:0;width:calc(var(--mm)*40);height:calc(var(--mm)*53.34);border-bottom-left-radius:calc(var(--mm)*7);overflow:hidden;background:#e9edf2}
+.crd-foto>svg,.crd-foto>img.fija{width:100%;height:100%;display:block;object-fit:cover}
+.crd-pie{position:absolute;left:calc(var(--mm)*4.6);top:calc(var(--mm)*57.6);width:calc(var(--mm)*33)}
+.crd-n1,.crd-n2{display:block;line-height:1.08;letter-spacing:-.025em;white-space:nowrap}
+.crd-n1{font-weight:500;color:#3b4a60}
+.crd-n2{font-weight:800}
+.crd-c{display:block;margin-top:calc(var(--mm)*2.6);font-size:calc(var(--mm)*3.1);font-weight:700;line-height:1.2;color:#94703c}
+.crd-logo{position:absolute;right:calc(var(--mm)*3.6);bottom:calc(var(--mm)*5);height:calc(var(--mm)*17.5);width:auto;display:block;mix-blend-mode:multiply}
+.crd-filo{position:absolute;left:0;right:0;bottom:0;height:calc(var(--mm)*1.3);background:linear-gradient(100deg,#8f6b3a,#e7cf9f 28%,#b98f55 50%,#f0dcb2 72%,#94703c)}
+.cr-marco{position:absolute;inset:0;overflow:hidden;background:#dfe5ee;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
 .cr-marco img{position:absolute;max-width:none;pointer-events:none}
 .cr-guia{position:absolute;left:50%;top:13%;width:56%;height:56%;transform:translateX(-50%);border:2px dashed rgba(255,255,255,.9);border-radius:50%;pointer-events:none;box-shadow:0 0 0 1px rgba(15,39,68,.25)}
 .cr-zoom{display:flex;align-items:center;gap:10px;max-width:260px;margin:14px auto 0;font-size:12.5px;font-weight:700;color:#5b6779}
@@ -41521,8 +41535,40 @@ const CR_CSS = `
 .cr-b:disabled{opacity:.55;cursor:default}
 .cr-err{margin-top:12px;color:#a32a1f;font-size:13.5px;font-weight:700}
 `;
+// Credencial del coro: tarjeta vertical de 54 x 86 mm. Todas las medidas van en mm (--mm = ancho / 54).
+const CRD_ONDAS = Array.from({ length: 9 }, (_, k) => {
+  const y = 10 + k * 2.4;
+  const a = 5.5 - k * 0.45;
+  return `M-2 ${y + 6}C8 ${y + 6 - a * 2} 16 ${y + 6 + a * 2} 27 ${y + 3}S46 ${y - a * 2} 56 ${y}`;
+});
+function CredencialCoro({ m, ancho = 280, children }) {
+  const [n1, ...resto] = mjNombreApellido(m.nombre).split(" ");
+  const n2 = resto.join(" ");
+  const tam = Math.min(5.9, 53 / Math.max(n1.length, n2.length, 1)); // que la palabra más larga quepa junto al logo
+  const rol = (m.cuerda === "Admin" || esCuerdaContador(m) ? (m.cuerda_vocal || "").trim() : (m.cuerda || "").trim()) || rolFullLabel(m);
+  return (
+    <div className="crd" style={{ "--mm": `${ancho / 54}px` }}>
+      <svg className="crd-ondas" viewBox="0 0 54 36" preserveAspectRatio="none" aria-hidden="true">
+        {CRD_ONDAS.map((x, k) => <path key={k} d={x} fill="none" stroke="#b98f55" strokeWidth=".14" opacity=".28" />)}
+      </svg>
+      <div className="crd-lado"><span>Coro Misioneros de Jesús</span></div>
+      <div className="crd-foto">
+        {children || (
+          <svg viewBox="0 0 60 80" aria-hidden="true"><circle cx="30" cy="33" r="12" fill="#c5ceda" /><path d="M6 80c0-17 10-28 24-28s24 11 24 28z" fill="#c5ceda" /></svg>
+        )}
+      </div>
+      <div className="crd-pie" style={{ fontSize: `calc(var(--mm) * ${tam})` }}>
+        <span className="crd-n1">{n1}</span>
+        <span className="crd-n2">{n2}</span>
+        <span className="crd-c">{rol}</span>
+      </div>
+      <img className="crd-logo" src="/logo-coro-mj-oficial.jpg" alt="Coro Misioneros de Jesús" />
+      <div className="crd-filo" />
+    </div>
+  );
+}
 // Elegir foto → encuadrar en 3x4 → subir. Sirve para el integrante y para que el admin suba la de otra persona.
-function FotoCredencialEditor({ mid, anterior, onListo }) {
+function FotoCredencialEditor({ m, anterior, onListo }) {
   const [img, setImg] = useState(null); // { src, w, h }
   const [zoom, setZoom] = useState(1);
   const [pos, setPos] = useState({ x: 0.5, y: 0.5 }); // punto de la foto que queda al centro del marco
@@ -41530,8 +41576,9 @@ function FotoCredencialEditor({ mid, anterior, onListo }) {
   const [err, setErr] = useState("");
   const elRef = useRef(null);
   const arr = useRef(null);
-  const W = 228;
-  const H = 304;
+  const ANCHO = 280; // ancho de la credencial en pantalla; la foto ocupa 40 x 53,3 mm de los 54 x 86
+  const W = (ANCHO / 54) * 40;
+  const H = (W * 4) / 3;
   useEffect(() => () => img && URL.revokeObjectURL(img.src), [img]);
   const elegir = (e) => {
     const f = e.target.files && e.target.files[0];
@@ -41553,8 +41600,8 @@ function FotoCredencialEditor({ mid, anterior, onListo }) {
   };
   const esc = img ? Math.max(W / img.w, H / img.h) * zoom : 1;
   const lim = (v, tam, marco) => {
-    const m = marco / 2 / (tam * esc);
-    return m >= 0.5 ? 0.5 : Math.min(1 - m, Math.max(m, v));
+    const b = marco / 2 / (tam * esc);
+    return b >= 0.5 ? 0.5 : Math.min(1 - b, Math.max(b, v));
   };
   const px = img ? lim(pos.x, img.w, W) : 0;
   const py = img ? lim(pos.y, img.h, H) : 0;
@@ -41575,7 +41622,7 @@ function FotoCredencialEditor({ mid, anterior, onListo }) {
       g.drawImage(elRef.current, px * img.w - W / 2 / esc, py * img.h - H / 2 / esc, W / esc, H / esc, 0, 0, 900, 1200);
       const blob = await new Promise((ok) => c.toBlob(ok, "image/jpeg", 0.92));
       if (!blob) throw new Error("No se pudo preparar la foto");
-      const v = await crSubir(mid, blob, anterior);
+      const v = await crSubir(m.id, blob, anterior);
       setImg(null);
       onListo(v);
     } catch (e) {
@@ -41586,8 +41633,8 @@ function FotoCredencialEditor({ mid, anterior, onListo }) {
   return (
     <div>
       <style>{CR_CSS}</style>
-      {img && (
-        <>
+      <CredencialCoro m={m} ancho={ANCHO}>
+        {img ? (
           <div
             className="cr-marco"
             onPointerDown={(e) => {
@@ -41601,7 +41648,13 @@ function FotoCredencialEditor({ mid, anterior, onListo }) {
             <img ref={elRef} src={img.src} alt="Tu foto" style={{ width: img.w * esc, height: img.h * esc, left: W / 2 - px * img.w * esc, top: H / 2 - py * img.h * esc }} />
             <span className="cr-guia" />
           </div>
-          <div style={{ fontSize: 13, color: "#4b5869", marginTop: 10, textAlign: "center" }}>Mueve la foto con el dedo hasta que la cara quede dentro del óvalo.</div>
+        ) : anterior ? (
+          <img className="fija" src={anterior.url} alt="Foto de credencial" />
+        ) : null}
+      </CredencialCoro>
+      {img && (
+        <>
+          <div style={{ fontSize: 13, color: "#4b5869", marginTop: 10, textAlign: "center" }}>Mueve la foto con el dedo hasta que la cara quede en el óvalo.</div>
           <label className="cr-zoom">
             Acercar
             <input type="range" min="1" max="4" step="0.02" value={zoom} onChange={(e) => setZoom(Number(e.target.value))} />
@@ -41665,16 +41718,16 @@ function FotoCredencialPedido({ user, listo }) {
         {gracias ? (
           <>
             <h3>¡Gracias! Tu foto quedó guardada</h3>
-            <p>Si quieres cambiarla, puedes hacerlo en «Mi Perfil».</p>
+            <CredencialCoro m={user} ancho={230}>{actual && <img className="fija" src={actual.url} alt="Tu foto" />}</CredencialCoro>
+            <p>Así quedará tu credencial. Puedes cambiar la foto en «Mi Perfil».</p>
             <button type="button" className="cr-b pri" onClick={cerrar}>Entrar al portal</button>
           </>
         ) : (
           <>
-            <h3>{actual ? "Tu foto para la credencial ya está guardada" : "Necesitamos tu foto para la credencial del coro"}</h3>
-            {actual && <img src={actual.url} alt="Tu foto de credencial" style={{ width: 120, height: 160, objectFit: "cover", borderRadius: 12, display: "block", margin: "14px auto 0" }} />}
-            <p>{actual ? "Si quieres, puedes cambiarla." : "De frente, con buena luz, fondo claro y sin lentes de sol ni gorro."}</p>
+            <h3>{actual ? "Tu credencial del coro" : "Sube tu foto para la credencial del coro"}</h3>
+            <p>{actual ? "Así quedará. Si quieres, puedes cambiar la foto." : "De frente, con buena luz, fondo claro y sin lentes de sol ni gorro."}</p>
             <FotoCredencialEditor
-              mid={user.id}
+              m={user}
               anterior={actual}
               onListo={(v) => {
                 setD((x) => ({ ...x, fotos: { ...x.fotos, [String(user.id)]: v } }));
@@ -41699,10 +41752,9 @@ function FotoCredencialPerfil({ user }) {
   if (!aplica || !d) return null;
   return (
     <div style={{ background: "#fff", border: "1px solid #e6ecf4", borderRadius: 18, padding: 18, marginBottom: 20, maxWidth: 420, fontFamily: "var(--font-sans)" }}>
-      <div style={{ fontSize: 16, fontWeight: 800, color: "#0f1b2d" }}>Foto para la credencial</div>
+      <div style={{ fontSize: 16, fontWeight: 800, color: "#0f1b2d" }}>Tu credencial del coro</div>
       <div style={{ fontSize: 13, color: "#6b7a90", marginTop: 3 }}>De frente, con buena luz y fondo claro.</div>
-      {f && <img src={f.url} alt="Tu foto de credencial" style={{ width: 120, height: 160, objectFit: "cover", borderRadius: 12, display: "block", margin: "14px auto 0" }} />}
-      <FotoCredencialEditor mid={user.id} anterior={f} onListo={(v) => setD((x) => ({ ...x, fotos: { ...x.fotos, [String(user.id)]: v } }))} />
+      <FotoCredencialEditor m={user} anterior={f} onListo={(v) => setD((x) => ({ ...x, fotos: { ...x.fotos, [String(user.id)]: v } }))} />
     </div>
   );
 }
@@ -41882,13 +41934,9 @@ function AdminCredenciales({ members }) {
           <div className="acc-fondo" onClick={() => !proc && setSel(null)}>
             <div className="acc-dlg" style={{ textAlign: "center" }} role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
               <h3>{elegido.nombre}</h3>
-              {foto(elegido) ? (
-                <img src={foto(elegido).url} alt="" style={{ width: 210, height: 280, objectFit: "cover", borderRadius: 14, display: "block", margin: "14px auto 0" }} />
-              ) : (
-                <p>Todavía no sube su foto. Puedes subirla tú.</p>
-              )}
+              {!foto(elegido) && <p>Todavía no sube su foto. Puedes subirla tú.</p>}
               <FotoCredencialEditor
-                mid={elegido.id}
+                m={elegido}
                 anterior={foto(elegido)}
                 onListo={(v) => {
                   setD((x) => ({ ...x, fotos: { ...x.fotos, [String(elegido.id)]: v } }));
