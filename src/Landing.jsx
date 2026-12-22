@@ -31,7 +31,7 @@ const DEFAULT = {
   gal5_label:"Vigilia Pascual",gal5_sub:"Marzo",gal5_img:"",gal5_pos:"center top",
   contacto_dir:"Maipú, Santiago, Chile · Capilla Sagrada Familia",
   contacto_ensayo:"Sábados · Capilla Sagrada Familia de Maipú",
-  whatsapp:"56912345678",
+  whatsapp:"56940042905",
   pm_modo:"auto", evento_nombre:"", evento_fecha:"", evento_hora:"", evento_lugar:"",
   ig_mostrar:"si", ig_seguidores:"", ig_vistas:"", ig_nota:"",
   instagram_url:"",
@@ -54,6 +54,8 @@ async function dbGet() {
     if (!Array.isArray(rows)) return DEFAULT;
     const obj = { ...DEFAULT };
     rows.forEach(({ key, value }) => { obj[key] = value; });
+    // El editor pudo haber guardado el número de ejemplo antiguo
+    if (!obj.whatsapp || obj.whatsapp === "56912345678") obj.whatsapp = DEFAULT.whatsapp;
     return obj;
   } catch { return DEFAULT; }
 }
@@ -272,7 +274,7 @@ function AdminPanel({ onClose, C, editing, setEditing, saving, saveF, upKey, han
 
             {/* REDES Y CONTACTO */}
             <div style={{ fontWeight: 700, fontSize: 12, color: "#08122d", margin: "20px 0 14px", textTransform: "uppercase", letterSpacing: "0.1em" }}>🔗 Redes sociales</div>
-            <AdminField {...fp} label="WhatsApp (solo números, ej: 56912345678)" k="whatsapp" />
+            <AdminField {...fp} label="WhatsApp (solo números, ej: 56940042905)" k="whatsapp" />
             <AdminField {...fp} label="Instagram URL" k="instagram_url" />
             <AdminField {...fp} label="TikTok URL" k="tiktok_url" />
             <AdminField {...fp} label="YouTube URL" k="youtube_url" />
