@@ -13,6 +13,8 @@
 import { programarRecordatoriosCheckin } from "./recordatorio-checkin.js";
 import { recordarEnsayos } from "./recordatorio-ensayos.js";
 
+import { leerPausas, pausadoEn } from "./_pausas.js";
+
 const SB_URL = "https://ttbipbhfswcwwgcwaist.supabase.co";
 const SB_KEY = process.env.SUPABASE_SERVICE_KEY || "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InR0YmlwYmhmc3djd3dnY3dhaXN0Iiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc3OTA1MDExNiwiZXhwIjoyMDk0NjI2MTE2fQ.brVGJoNX6dBEC7Z6wQIQ4RxrqrxkGt7EFkAjpZmqCMs";
 const APP_ID = process.env.ONESIGNAL_APP_ID || "6a0eb997-07a6-4de5-b4dd-98fc75a4a3ab";
@@ -62,8 +64,9 @@ export default async function handler(req, res) {
     const pautas = await sb(`pautas_misa?select=id,titulo,fecha,publicada&publicada=eq.true&fecha=gte.${hoy}&order=fecha.asc`);
     if (!pautas.length) return res.status(200).json({ ok: true, enviados: 0, nota: "Sin pautas vigentes", checkin, ensayos });
 
+    const pausas = await leerPausas(sb);
     const miembros = (await sb("integrantes?select=id,nombre,cuerda,acceso&acceso=eq.aprobado"))
-      .filter((m) => m.cuerda && m.cuerda.trim() !== "" && m.cuerda !== "Admin" && m.cuerda !== "Músico" && m.cuerda !== "Invitado");
+      .filter((m) => m.cuerda && m.cuerda.trim() !== "" && m.cuerda !== "Admin" && m.cuerda !== "Músico" && m.cuerda !== "Invitado" && !pausadoEn(pausas, m.id, hoy));
 
     // Revisiones registradas por pauta
     const vistas = {};

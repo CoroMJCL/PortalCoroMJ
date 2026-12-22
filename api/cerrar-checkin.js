@@ -8,6 +8,8 @@
 //   /api/cerrar-checkin?dry=1    → solo muestra qué haría
 // Solo actúa cuando la hora de término ya pasó, así que es seguro ejecutarlo varias veces.
 
+import { leerPausas, pausadoEn } from "./_pausas.js";
+
 const SB_URL = "https://ttbipbhfswcwwgcwaist.supabase.co";
 const SB_KEY = process.env.SUPABASE_SERVICE_KEY || "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InR0YmlwYmhmc3djd3dnY3dhaXN0Iiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc3OTA1MDExNiwiZXhwIjoyMDk0NjI2MTE2fQ.brVGJoNX6dBEC7Z6wQIQ4RxrqrxkGt7EFkAjpZmqCMs";
 const H = { apikey: SB_KEY, Authorization: `Bearer ${SB_KEY}`, "Content-Type": "application/json" };
@@ -79,9 +81,10 @@ export default async function handler(req, res) {
     const cerradas = efectiva.filter((p) => !sinAsistencia.has(String(p.id)) && (p.fecha < hoy || (p.fecha === hoy && ahora > cfg.hasta)));
     if (!cerradas.length) return res.status(200).json({ ok: true, dry, nota: "Nada que cerrar todavía", hoy, ahora, hasta: cfg.hasta });
 
-    const integrantes = ((await sb("integrantes?select=id,nombre,cuerda,acceso,asistencia_especial&acceso=eq.aprobado")) || []).filter(
-      (m) => m.cuerda && m.cuerda.trim() !== "" && m.cuerda !== "Admin" && m.cuerda !== "Músico" && m.cuerda !== "Invitado" && !m.asistencia_especial
+    const integrantes = ((await sb("integrantes?select=id,nombre,cuerda,acceso,activo,asistencia_especial&acceso=eq.aprobado")) || []).filter(
+      (m) => m.cuerda && m.cuerda.trim() !== "" && m.cuerda !== "Admin" && m.cuerda !== "Músico" && m.cuerda !== "Invitado" && m.activo !== false && !m.asistencia_especial
     );
+    const pausas = await leerPausas(sb);
 
     const resumen = [];
     for (const p of cerradas) {
@@ -120,6 +123,7 @@ export default async function handler(req, res) {
         }
       } catch (e) {}
       const objetivo = integrantes.filter((m) => {
+        if (pausadoEn(pausas, m.id, p.fecha)) return false; // en pausa: no cuenta como ausente
         if (conv) return resp[String(m.id)] !== "no";
         return !permitidos || permitidos.has(String(m.id));
       });
