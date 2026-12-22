@@ -9,7 +9,7 @@ Información clave:
 - Para voces: se requiere buena afinación y oído musical. No es necesaria formación académica, pero sí cantar con seguridad y precisión.
 - Para instrumentistas: se requiere un nivel básico-intermedio y capacidad de adaptarse al repertorio litúrgico.
 - Los requisitos generales son: compromiso, estudio del repertorio y responsabilidad en la asistencia.
-- ENSAYOS: se realizan en la Capilla Sagrada Familia de Maipú según las fechas que determina el encargado del coro. No son necesariamente todos los sábados.
+- ENSAYOS: se realizan en la Capilla Sagrada Familia de Maipú según las fechas que determina el director del coro. No son necesariamente todos los sábados.
 - MISAS REGULARES: el segundo y el último sábado de cada mes. El coro llega a las 18:00 hrs y la misa es de 20:00 a 21:00 hrs.
 - MISAS ESPECIALES: participamos en celebraciones especiales en la parroquia, que pueden requerir ensayos en fechas adicionales entre semana o sábados distintos.
 - Para unirse o consultas, contactarnos por el formulario del sitio o WhatsApp.`;
@@ -1226,7 +1226,7 @@ export default function Landing({ onPortal }) {
             <h2 className="h2 bot-h2">¿Te sumas<br/><em>al coro?</em></h2>
             <p className="bp bot-p">Respuestas inmediatas sobre cómo integrarte, ensayos y todo lo que necesitas saber.</p>
             <div className="bfeats">
-              {[["01","Voces afinadas","Buscamos personas con buen oído musical y afinación. No exigimos formación académica, pero sí que cantes con seguridad y precisión."],["02","Músicos con base","Para quienes tocan un instrumento, se requiere un nivel básico-intermedio. Valoramos la lectura rítmica y la capacidad de adaptarse al repertorio litúrgico."],["03","Compromiso real","Los ensayos se realizan en la Capilla Sagrada Familia de Maipú según las fechas que indica el encargado del coro. Las misas son el 2° y último sábado del mes, de 20:00 a 21:00 hrs."]].map(([n,t,d]) => (
+              {[["01","Voces afinadas","Buscamos personas con buen oído musical y afinación. No exigimos formación académica, pero sí que cantes con seguridad y precisión."],["02","Músicos con base","Para quienes tocan un instrumento, se requiere un nivel básico-intermedio. Valoramos la lectura rítmica y la capacidad de adaptarse al repertorio litúrgico."],["03","Compromiso real","Los ensayos se realizan en la Capilla Sagrada Familia de Maipú según las fechas que indica el director del coro. Las misas son el 2° y último sábado del mes, de 20:00 a 21:00 hrs."]].map(([n,t,d]) => (
                 <div key={n} className="bfeat"><div className="bnum">{n}</div><div><div className="btitle">{t}</div><div className="bdesc">{d}</div></div></div>
               ))}
             </div>

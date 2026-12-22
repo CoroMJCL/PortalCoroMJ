@@ -563,7 +563,7 @@ async function reusarCuentaHuerfana(email, password, metadata) {
     if (lista.length < 200) break;
   }
   if (!previo)
-    throw new Error("Este correo ya está registrado. Habla con el Encargado del Coro.");
+    throw new Error("Este correo ya está registrado. Habla con el Director del Coro.");
   const upd = await fetch(`${SUPABASE_URL}/auth/v1/admin/users/${previo.id}`, {
     method: "PUT",
     headers: HA,
@@ -1647,7 +1647,7 @@ function mjPasosTutorial({ setSection, setMobileMenu }) {
       setMobileMenu(false);
       setSection("asistencia");
     } },
-    { tipo: "info", ico: "asis", t: "Tu participación cuenta", d: "Aquí ves tu porcentaje y cada misa como presente, ausente o justificado. Recuerda: con 2 ausencias seguidas recibirás un aviso, y con 3 tu acceso se bloquea hasta conversar con el Encargado del Coro." },
+    { tipo: "info", ico: "asis", t: "Tu participación cuenta", d: "Aquí ves tu porcentaje y cada misa como presente, ausente o justificado. Recuerda: con 2 ausencias seguidas recibirás un aviso, y con 3 tu acceso se bloquea hasta conversar con el Director del Coro." },
     { tipo: "info", ico: "fin", t: "¡Tutorial completado!", d: "Ya conoces lo esencial. Si olvidas algo, en el menú está la «Guía de uso» para repasar cuando quieras.", btn: "Terminar", fin: true },
   ];
 }
@@ -2024,7 +2024,7 @@ function mjPasosPauta(esMus) {
     { num: true, sel: '[data-tour="pf-letra"]', t: "Letra (PDF)", d: "Toca «📂 Directorio» para buscar la letra entre las que ya tiene el coro; es lo recomendado. También puedes pegar un enlace de Google Drive: el archivo debe estar compartido como «Cualquier persona con el enlace», o el coro no lo podrá abrir." },
     { num: true, sel: '[data-tour="pf-audio"]', t: "Audio de referencia", d: "Pega el enlace del canto en YouTube, Spotify o un audio de Google Drive (compartido con «Cualquier persona con el enlace»). YouTube y Drive se escuchan dentro del portal con el botón ▶." },
     { num: true, sel: '[data-tour="pf-estado"]', t: "Por confirmar", d: "Si un canto todavía puede cambiar, márcalo «Por confirmar»: la fila queda en amarillo para que todos lo sepan." },
-    { num: true, sel: '[data-tour="pf-guardar"]', t: "Guardar o publicar", d: esMus ? "«Guardar Borrador» la deja guardada para seguir después. «Publicar» la deja lista. Tus pautas son privadas: solo las ves tú y el encargado del coro." : "«Guardar Borrador» la guarda sin que nadie la vea. «Publicar y Notificar» la muestra al coro y avisa a todos por notificación. Si la pauta es reservada, primero elige quiénes la ven." },
+    { num: true, sel: '[data-tour="pf-guardar"]', t: "Guardar o publicar", d: esMus ? "«Guardar Borrador» la deja guardada para seguir después. «Publicar» la deja lista. Tus pautas son privadas: solo las ves tú y el director del coro." : "«Guardar Borrador» la guarda sin que nadie la vea. «Publicar y Notificar» la muestra al coro y avisa a todos por notificación. Si la pauta es reservada, primero elige quiénes la ven." },
     ...(esMus ? [{ num: true, t: "PDF con todas las letras", d: "Junto a «Guardar», y también al abrir la pauta, está «📥 Descargar cantos (PDF único)». Une todas las letras en el orden de la misa en un solo archivo (Cantos_Misa_ddmmaaaa), listo para el teléfono o para imprimir. Solo entran los cantos que tienen letra en PDF." }] : []),
     { t: "¡Listo!", d: "Ya sabes crear una pauta. Puedes repetir esta guía cuando quieras con el botón «¿Cómo crear una pauta?».", fin: true },
   ];
@@ -2123,7 +2123,7 @@ function GuiaUso({ setSection, onTutorial }) {
     { ico: "pauta", t: "Pauta de Misa", ir: "pauta_misa", pasos: ["En Inicio toca «Pauta de Misa» (o búscala en el menú).", "Verás los cantos en orden. El ícono rojo PDF abre la letra y ▶ reproduce el audio.", "«Descargar cantos (PDF único)» te deja todas las letras en el teléfono."] },
     { ico: "pauta", t: "Pauta de Ensayo", ir: "pauta_ensayo", pasos: ["Para ensayos especiales (Navidad, Semana Santa…) el encargado publica una lista de cantos para ensayar.", "Te llega un aviso y la ves en Inicio o en el menú «Pauta de Ensayo».", "El ícono rojo PDF abre la letra y ▶ reproduce el video de YouTube.", "En el ensayo se eligen los cantos que irán en la pauta de la misa."] },
     { ico: "misa", t: "Modo Misa", ir: "pauta_misa", pasos: ["Dentro de la pauta toca «Modo Misa».", "Muestra los cantos en grande para leer durante la misa.", "Ábrelo una vez con internet antes de llegar: después funciona sin conexión."] },
-    { ico: "check", t: "Check in y asistencia", ir: "asistencia", pasos: ["El día de la misa aparece «Check in» en la pauta.", "Márcalo estando en la capilla y antes de que empiece la misa.", "Si no lo marcas quedas ausente. Con 2 ausencias seguidas recibes un aviso y con 3 se bloquea tu acceso hasta hablar con el Encargado del Coro.", "En «Asistencia» ves tu porcentaje y cada misa."] },
+    { ico: "check", t: "Check in y asistencia", ir: "asistencia", pasos: ["El día de la misa aparece «Check in» en la pauta.", "Márcalo estando en la capilla y antes de que empiece la misa.", "Si no lo marcas quedas ausente. Con 2 ausencias seguidas recibes un aviso y con 3 se bloquea tu acceso hasta hablar con el Director del Coro.", "En «Asistencia» ves tu porcentaje y cada misa."] },
     { ico: "canto", t: "Cancionero Digital", ir: "cancionero_digital", pasos: ["En Inicio o en el menú toca «Cancionero Digital».", "Busca el canto por su nombre.", "Sube o baja el tono de los acordes a tu medida."] },
     { ico: "ensayo", t: "Material de ensayo", ir: "material_ensayo", pasos: ["En Inicio toca «Material de ensayo».", "Elige el canto y escucha la pista de tu voz.", "Practica en casa antes de cada misa."] },
     { ico: "agenda", t: "Agenda", ir: "agenda", pasos: ["Toca «Agenda» abajo en el teléfono o en el menú.", "Ahí están las próximas misas y ensayos con fecha, hora y lugar."] },
@@ -14447,7 +14447,7 @@ function SalaEnsayoMiembro({ docs, user, isAdmin, podcasts, onReload }) {
             margin: "0 auto",
           }}
         >
-          El encargado del coro está preparando el material. En cuanto esté
+          El director del coro está preparando el material. En cuanto esté
           listo, la habilitará y podrás acceder a las pistas, letras y al Canto
           Digital.
         </p>
@@ -16235,7 +16235,7 @@ async function mjMarcarPautaMusico(pauta, user) {
     try {
       await updateRecord("pautas_misa", pauta.id, { publicada: false });
     } catch (e) {}
-    alert("La pauta se guardó como borrador porque no se pudo dejar privada. Avísale al encargado del coro.");
+    alert("La pauta se guardó como borrador porque no se pudo dejar privada. Avísale al director del coro.");
   }
   try {
     await mjCargarAccesosPauta();
@@ -18136,7 +18136,7 @@ function PautaReservadaAviso({ pauta }) {
           </>
         ) : pauta._conv ? (
           <div style={{ fontSize: 14, color: "#334155", lineHeight: 1.55 }}>
-            {pauta._resp === "no" ? "Avisaste que no participas en esta misa, por eso no tienes acceso a sus cantos." : <>No confirmaste tu participación antes del plazo (<b>{mjLimiteTexto(pauta._conv.limite)}</b>), por eso no tienes acceso a los cantos. Si quieres cantar, conversa con el <b>Encargado del Coro</b>.</>}
+            {pauta._resp === "no" ? "Avisaste que no participas en esta misa, por eso no tienes acceso a sus cantos." : <>No confirmaste tu participación antes del plazo (<b>{mjLimiteTexto(pauta._conv.limite)}</b>), por eso no tienes acceso a los cantos. Si quieres cantar, conversa con el <b>Director del Coro</b>.</>}
           </div>
         ) : (
           <div style={{ fontSize: 14, color: "#334155", lineHeight: 1.55 }}>
@@ -35103,7 +35103,7 @@ function PautaMisa({ pautas, members, user, onReload, deepPautaId }) {
       pauta.hora
     } Hrs*\n📍 ${pauta.lugar || "lugar por confirmar"}\n\n📋 _${
       pauta.titulo
-    }_\n\n📱 *Escanea el QR o ingresa al portal del coro para ver la pauta completa.*\n🔗 ${qrLink}\n\n¡Muchas gracias por tu compromiso y entrega!\nSaludos cordiales,\n*Encargado de Coro* 🎵`;
+    }_\n\n📱 *Escanea el QR o ingresa al portal del coro para ver la pauta completa.*\n🔗 ${qrLink}\n\n¡Muchas gracias por tu compromiso y entrega!\nSaludos cordiales,\n*Director Coro* 🎵`;
     const encoded = encodeURIComponent(texto);
     window.open(`https://wa.me/?text=${encoded}`, "_blank");
   }
@@ -37624,14 +37624,14 @@ function EnsayoBloqueoPopup({ bloqueo, onCerrar }) {
           <>
             <div style={{ fontSize: 20, fontWeight: 800, color: "#0f2744", margin: "6px 0 8px", letterSpacing: "-0.02em" }}>Esta lista es para quienes cantarán</div>
             <div style={{ fontSize: 14.5, color: "#334155", lineHeight: 1.5, marginBottom: 16 }}>
-              Avisaste que no participarás en <b>{misa}</b>, por eso no tienes acceso a los cantos de ensayo. Si finalmente puedes ir, habla con el Encargado del Coro.
+              Avisaste que no participarás en <b>{misa}</b>, por eso no tienes acceso a los cantos de ensayo. Si finalmente puedes ir, habla con el Director del Coro.
             </div>
           </>
         ) : (
           <>
             <div style={{ fontSize: 20, fontWeight: 800, color: "#0f2744", margin: "6px 0 8px", letterSpacing: "-0.02em" }}>No confirmaste tu participación</div>
             <div style={{ fontSize: 14.5, color: "#334155", lineHeight: 1.5, marginBottom: 16 }}>
-              El plazo para confirmar <b>{misa}</b> ya terminó y no respondiste, por eso no tienes acceso a los cantos de ensayo. Habla con el Encargado del Coro.
+              El plazo para confirmar <b>{misa}</b> ya terminó y no respondiste, por eso no tienes acceso a los cantos de ensayo. Habla con el Director del Coro.
             </div>
           </>
         )}
@@ -37651,7 +37651,7 @@ function EnsayoBloqueoBanner({ bloqueo, onAbrir }) {
       ? `Confirma tu participación en la misa del ${mjFechaLargaCorta(bloqueo.fecha)} para ver los cantos.`
       : bloqueo.tipo === "no"
       ? `Avisaste que no participarás en la misa del ${mjFechaLargaCorta(bloqueo.fecha)}.`
-      : `No confirmaste la misa del ${mjFechaLargaCorta(bloqueo.fecha)}. Habla con el Encargado del Coro.`;
+      : `No confirmaste la misa del ${mjFechaLargaCorta(bloqueo.fecha)}. Habla con el Director del Coro.`;
   return (
     <div style={{ display: "flex", alignItems: "center", gap: 10, background: "#eef4fb", border: "1px solid #d5e2f2", borderRadius: 14, padding: "10px 12px", marginBottom: 12, fontFamily: "var(--font-sans)" }}>
       <span style={{ fontSize: 18 }}>🔒</span>
@@ -38011,7 +38011,7 @@ function PautaEnsayo({ user, members, setSection }) {
   }
   function compartirWhatsapp(l) {
     const lineas = l.canciones.map((c, i) => `${i + 1}. ${c.cancion}`).join("\n");
-    const texto = `🎶 *Cantos para ensayar — ${l.titulo}*${l.fecha ? `\n📅 Ensayo: ${mjFechaLargaCorta(l.fecha)}` : ""}${l.hora ? `\n🕖 Hora: ${l.hora} hrs` : ""}${l.lugar ? `\n📍 Lugar: ${l.lugar}` : ""}\n\nEsta es la lista de cantos que vamos a ensayar. En el ensayo elegiremos cuáles usaremos en la misa.\n\n${lineas}\n\n📱 Las letras (PDF) y los videos están en el portal del coro:\n🔗 https://coromisionerosdejesus.cl/?ensayo=${l.id}\n\n¡Gracias por prepararte!\n*Encargado de Coro* 🎵`;
+    const texto = `🎶 *Cantos para ensayar — ${l.titulo}*${l.fecha ? `\n📅 Ensayo: ${mjFechaLargaCorta(l.fecha)}` : ""}${l.hora ? `\n🕖 Hora: ${l.hora} hrs` : ""}${l.lugar ? `\n📍 Lugar: ${l.lugar}` : ""}\n\nEsta es la lista de cantos que vamos a ensayar. En el ensayo elegiremos cuáles usaremos en la misa.\n\n${lineas}\n\n📱 Las letras (PDF) y los videos están en el portal del coro:\n🔗 https://coromisionerosdejesus.cl/?ensayo=${l.id}\n\n¡Gracias por prepararte!\n*Director Coro* 🎵`;
     window.open(`https://wa.me/?text=${encodeURIComponent(texto)}`, "_blank");
   }
 
@@ -39900,7 +39900,7 @@ function SinCuerdaAsignada({ user, onSalir }) {
         <div style={{ fontSize: 10.5, fontWeight: 800, letterSpacing: ".22em", textTransform: "uppercase", color: "#8a96a8" }}>Portal de integrantes</div>
         <div style={{ fontSize: 22, fontWeight: 800, letterSpacing: "-0.02em", color: "#0f1b2d", marginTop: 8, lineHeight: 1.2 }}>{nombre ? `${nombre}, tu cuenta` : "Tu cuenta"} aún no tiene cuerda asignada</div>
         <div style={{ fontSize: 14.5, color: "#4b5869", lineHeight: 1.55, marginTop: 10 }}>
-          Este portal es exclusivo para los integrantes del Coro Misioneros de Jesús. Conversa con el <b>Encargado del Coro</b> para que te asigne tu cuerda.
+          Este portal es exclusivo para los integrantes del Coro Misioneros de Jesús. Conversa con el <b>Director del Coro</b> para que te asigne tu cuerda.
         </div>
         <button onClick={onSalir} style={{ marginTop: 22, width: "100%", height: 48, border: "none", borderRadius: 14, background: "linear-gradient(135deg,#17345c,#2a5a9c)", color: "#fff", fontSize: 15, fontWeight: 800, cursor: "pointer", fontFamily: "inherit" }}>
           Cerrar sesión
@@ -39989,7 +39989,7 @@ function useDesbloqueos() {
 }
 // ── Bloqueo manual (lo pone el admin en el módulo Integrantes) ─────────────────────
 // config "bloqueo_manual_<id>" = { activo: true|false, en }. Silencioso: no se notifica al integrante;
-// solo al intentar usar el portal ve que debe hablar con el Encargado del Coro. No toca asistencia ni convocatorias.
+// solo al intentar usar el portal ve que debe hablar con el Director del Coro. No toca asistencia ni convocatorias.
 const MJ_BLOQ_MANUAL = "bloqueo_manual_";
 async function mjCargarBloqueosManuales() {
   const rows = await mjConfigPorPrefijo(MJ_BLOQ_MANUAL);
@@ -40041,7 +40041,7 @@ function BloqueoManual({ user, onSalir }) {
         <div style={{ fontSize: 10.5, fontWeight: 800, letterSpacing: ".22em", textTransform: "uppercase", color: "#8a96a8", marginTop: 16 }}>Acceso suspendido</div>
         <div style={{ fontSize: 22, fontWeight: 800, letterSpacing: "-0.02em", color: "#0f1b2d", marginTop: 6, lineHeight: 1.2 }}>{nombre ? `${nombre}, tu acceso` : "Tu acceso"} está bloqueado</div>
         <div style={{ fontSize: 14.5, color: "#4b5869", lineHeight: 1.55, marginTop: 10 }}>
-          Para volver a entrar al portal, conversa con el <b>Encargado del Coro</b>.
+          Para volver a entrar al portal, conversa con el <b>Director del Coro</b>.
         </div>
         <button onClick={onSalir} style={{ marginTop: 22, width: "100%", height: 48, border: "none", borderRadius: 14, background: "linear-gradient(135deg,#17345c,#2a5a9c)", color: "#fff", fontSize: 15, fontWeight: 800, cursor: "pointer", fontFamily: "inherit" }}>
           Cerrar sesión
@@ -40090,7 +40090,7 @@ function ControlAccesoAsistencia({ user, members, asistencia, eventosDb, listo, 
           <div style={{ fontSize: 10.5, fontWeight: 800, letterSpacing: ".22em", textTransform: "uppercase", color: "#8a96a8", marginTop: 16 }}>Acceso suspendido</div>
           <div style={{ fontSize: 22, fontWeight: 800, letterSpacing: "-0.02em", color: "#0f1b2d", marginTop: 6, lineHeight: 1.2 }}>{nombre ? `${nombre}, tu acceso` : "Tu acceso"} está bloqueado</div>
           <div style={{ fontSize: 14.5, color: "#4b5869", lineHeight: 1.55, marginTop: 10 }}>
-            Tu acceso está bloqueado por <b>no responder a las convocatorias</b> de las últimas {rachaConv} misas. Para volver a entrar al portal, conversa con el <b>Encargado del Coro</b>.
+            Tu acceso está bloqueado por <b>no responder a las convocatorias</b> de las últimas {rachaConv} misas. Para volver a entrar al portal, conversa con el <b>Director del Coro</b>.
           </div>
           <button onClick={onSalir} style={{ marginTop: 22, width: "100%", height: 48, border: "none", borderRadius: 14, background: "linear-gradient(135deg,#17345c,#2a5a9c)", color: "#fff", fontSize: 15, fontWeight: 800, cursor: "pointer", fontFamily: "inherit" }}>
             Cerrar sesión
@@ -40113,7 +40113,7 @@ function ControlAccesoAsistencia({ user, members, asistencia, eventosDb, listo, 
           <div style={{ fontSize: 10.5, fontWeight: 800, letterSpacing: ".22em", textTransform: "uppercase", color: "#8a96a8", marginTop: 16 }}>Acceso suspendido</div>
           <div style={{ fontSize: 22, fontWeight: 800, letterSpacing: "-0.02em", color: "#0f1b2d", marginTop: 6, lineHeight: 1.2 }}>{nombre ? `${nombre}, tu acceso` : "Tu acceso"} está bloqueado</div>
           <div style={{ fontSize: 14.5, color: "#4b5869", lineHeight: 1.55, marginTop: 10 }}>
-            Registras <b>{racha} ausencias seguidas</b> en las misas del coro. Para volver a entrar al portal, conversa con el <b>Encargado del Coro</b>.
+            Registras <b>{racha} ausencias seguidas</b> en las misas del coro. Para volver a entrar al portal, conversa con el <b>Director del Coro</b>.
           </div>
           <button onClick={onSalir} style={{ marginTop: 22, width: "100%", height: 48, border: "none", borderRadius: 14, background: "linear-gradient(135deg,#17345c,#2a5a9c)", color: "#fff", fontSize: 15, fontWeight: 800, cursor: "pointer", fontFamily: "inherit" }}>
             Cerrar sesión
@@ -40147,7 +40147,7 @@ function ControlAccesoAsistencia({ user, members, asistencia, eventosDb, listo, 
           <div style={{ fontSize: 10.5, fontWeight: 800, letterSpacing: ".22em", textTransform: "uppercase", color: "#8a96a8", marginTop: 16 }}>Aviso de asistencia</div>
           <div style={{ fontSize: 21, fontWeight: 800, letterSpacing: "-0.02em", color: "#0f1b2d", marginTop: 6, lineHeight: 1.25 }}>{nombre ? `${nombre}, llevas` : "Llevas"} {racha} ausencias seguidas</div>
           <div style={{ fontSize: 14.5, color: "#4b5869", lineHeight: 1.55, marginTop: 10 }}>
-            Te extrañamos en el coro. Si faltas a <b>una misa más</b>, tu acceso al portal quedará <b>bloqueado</b> por falta de participación y tendrás que conversar con el Encargado del Coro.
+            Te extrañamos en el coro. Si faltas a <b>una misa más</b>, tu acceso al portal quedará <b>bloqueado</b> por falta de participación y tendrás que conversar con el Director del Coro.
           </div>
           <button onClick={cerrar} style={{ marginTop: 20, width: "100%", height: 48, border: "none", borderRadius: 14, background: "linear-gradient(135deg,#17345c,#2a5a9c)", color: "#fff", fontSize: 15, fontWeight: 800, cursor: "pointer", fontFamily: "inherit" }}>
             Entendido
@@ -40351,7 +40351,7 @@ function ConfirmacionMisa({ user, members, asistencia, eventosDb, listo, conv, o
         <div style={eyebrow}>Aviso de asistencia</div>
         <div style={titulo}>{nombre ? `${nombre}, llevas` : "Llevas"} {resultado.racha} ausencias seguidas</div>
         <div style={texto}>
-          Tu participación en el coro está baja. Si faltas a <b>una misa más</b> sin justificar, tu acceso al portal quedará <b>bloqueado</b> y tendrás que conversar con el Encargado del Coro.
+          Tu participación en el coro está baja. Si faltas a <b>una misa más</b> sin justificar, tu acceso al portal quedará <b>bloqueado</b> y tendrás que conversar con el Director del Coro.
         </div>
         <button onClick={cerrar} style={{ ...btnPri, marginTop: 18 }}>
           Entendido
@@ -40375,7 +40375,7 @@ function ConfirmacionMisa({ user, members, asistencia, eventosDb, listo, conv, o
         <div style={eyebrow}>Respuesta registrada</div>
         <div style={titulo}>{actual === "si" ? "Ya estás confirmado/a" : "Ya avisaste que no vas"}</div>
         <div style={texto}>
-          {actual === "si" ? "Tu participación en esta misa ya está confirmada." : "Ya registraste que no participas en esta misa."} Si necesitas cambiar tu respuesta, conversa con el <b>Encargado del Coro</b> y él la cambia.
+          {actual === "si" ? "Tu participación en esta misa ya está confirmada." : "Ya registraste que no participas en esta misa."} Si necesitas cambiar tu respuesta, conversa con el <b>Director del Coro</b> y él la cambia.
         </div>
         {datosMisa}
         {actual === "si" && !soyAdmin ? (
@@ -40401,7 +40401,7 @@ function ConfirmacionMisa({ user, members, asistencia, eventosDb, listo, conv, o
             "Avisaste que no participas en esta misa."
           ) : (
             <>
-              El plazo cerró el <b>{mjLimiteTexto(c.limite)}</b> y no confirmaste, por eso no tienes acceso a los cantos. Si quieres cantar, conversa con el <b>Encargado del Coro</b>.
+              El plazo cerró el <b>{mjLimiteTexto(c.limite)}</b> y no confirmaste, por eso no tienes acceso a los cantos. Si quieres cantar, conversa con el <b>Director del Coro</b>.
             </>
           )}
         </div>
@@ -40419,7 +40419,7 @@ function ConfirmacionMisa({ user, members, asistencia, eventosDb, listo, conv, o
         <div style={titulo}>{nombre ? `${nombre}, ¿participas` : "¿Participas"} en esta misa?</div>
         {datosMisa}
         <div style={{ ...texto, fontSize: 13 }}>
-          Plazo para responder: <b>{mjLimiteTexto(c.limite)}</b>. Solo quienes confirmen recibirán la pauta y los cantos. Tu respuesta queda registrada y solo el Encargado del Coro puede cambiarla. Si no respondes 2 convocatorias seguidas, tu acceso al portal se bloquea.
+          Plazo para responder: <b>{mjLimiteTexto(c.limite)}</b>. Solo quienes confirmen recibirán la pauta y los cantos. Tu respuesta queda registrada y solo el Director del Coro puede cambiarla. Si no respondes 2 convocatorias seguidas, tu acceso al portal se bloquea.
         </div>
         {error ? <div style={{ marginTop: 10, fontSize: 13, color: "#b42318", fontWeight: 600 }}>{error}</div> : null}
         <div style={{ display: "grid", gap: 10, marginTop: 16 }}>
@@ -42326,7 +42326,7 @@ function AdminAccesos({ members, asistencia, eventosDb, onReload, onNuevo, onDat
                   ) : (
                     <>
                       <h3>¿Suspender a {sel.m.nombre}?</h3>
-                      <p>No podrá usar el portal y al entrar verá que debe conversar con el Encargado del Coro. No se le envía ningún aviso, y sigue contando en asistencia y convocatorias.</p>
+                      <p>No podrá usar el portal y al entrar verá que debe conversar con el Director del Coro. No se le envía ningún aviso, y sigue contando en asistencia y convocatorias.</p>
                     </>
                   )}
                   <button className={"pri" + (sel.est.motivos.length ? "" : " rojo")} disabled={guardando} onClick={() => aplicar(sel.m, sel.est)}>
@@ -47859,7 +47859,7 @@ function AdminConvocatorias({ members, pautas, asistencia, eventosDb }) {
                           <MjIconoRespuesta r={(resp[String(m.id)] || {}).r} />
                           <div style={{ flex: 1, minWidth: 0, fontSize: 14.5, fontWeight: 600, color: "#0f1b2d" }}>
                             {m.nombre}
-                            {String(m.id) === mjEncargadoConv(c, integrantes) ? <MjEtiquetaEncargado /> : null}
+                            {String(m.id) === mjEncargadoConv(c, integrantes) ? <MjEtiquetaEncargado m={m} /> : null}
                             {(resp[String(m.id)] || {}).porAdmin ? <span style={{ fontSize: 11.5, color: "#8a96a8", fontWeight: 600 }}> · cambiado por ti</span> : null}
                           </div>
                           <div style={{ fontSize: 12.5, color: "#8a96a8", fontWeight: 600, flexShrink: 0 }}>{mjCuerdaMostrar(m)}</div>
@@ -48001,8 +48001,9 @@ function MjIconoRespuesta({ r }) {
   if (r === "no") return <span aria-label="No va" style={{ color: "#c0392b", fontSize: 15, fontWeight: 800, lineHeight: 1, width: 18, textAlign: "center", flexShrink: 0 }}>✕</span>;
   return null;
 }
-function MjEtiquetaEncargado() {
-  return <span style={{ display: "inline-block", marginLeft: 8, padding: "2px 8px", borderRadius: 999, background: "#1e3a5f", color: "#fff", fontSize: 10.5, fontWeight: 800, letterSpacing: ".02em", verticalAlign: "middle", whiteSpace: "nowrap" }}>Encargado Coro</span>;
+// Quien está a cargo de esa misa: el director, o quien él eligió para reemplazarlo
+function MjEtiquetaEncargado({ m }) {
+  return <span style={{ display: "inline-block", marginLeft: 8, padding: "2px 8px", borderRadius: 999, background: "#1e3a5f", color: "#fff", fontSize: 10.5, fontWeight: 800, letterSpacing: ".02em", verticalAlign: "middle", whiteSpace: "nowrap" }}>{esDirectorCoro(m) ? "Director Coro" : "Encargado Coro"}</span>;
 }
 // ── Pauta para el sacerdote (link fijo: /?lista=cantos, sin login) ──
 // Solo la próxima misa publicada: datos de la misa + momento litúrgico y nombre del canto (sin letras, audios ni PDF)
@@ -48330,7 +48331,7 @@ function ListaPublicaConvocatoria() {
             <MjIconoRespuesta r={(resp[String(m.id)] || {}).r} />
             <div style={{ flex: 1, minWidth: 0, fontSize: 14.5, fontWeight: 600 }}>
               {nom(m)}
-              {String(m.id) === encargadoId ? <MjEtiquetaEncargado /> : null}
+              {String(m.id) === encargadoId ? <MjEtiquetaEncargado m={m} /> : null}
             </div>
             <div style={{ fontSize: 12.5, color: "#8a96a8", fontWeight: 600, flexShrink: 0 }}>{mjCuerdaMostrar(m)}</div>
           </div>
@@ -54591,7 +54592,7 @@ const REGLAMENTO_ARTICULOS = [
     puntos: [
       "Dos misas al mes es el mínimo esperado de todos, sin importar la cuerda o la antigüedad.",
       "La asistencia queda registrada en el portal.",
-      "Si por algún motivo no es posible cumplirlo en un mes, se conversa con el Encargado de Coro (ver artículo IV).",
+      "Si por algún motivo no es posible cumplirlo en un mes, se conversa con el Director del Coro (ver artículo IV).",
     ],
   },
   {
@@ -54610,10 +54611,10 @@ const REGLAMENTO_ARTICULOS = [
     num: "IV",
     titulo: "Avisos y comunicación",
     texto:
-      "Todo aviso, por el motivo que sea (ausencias, atrasos, cambios de disponibilidad o imprevistos), debe ser conversado directamente con el Encargado de Coro.",
+      "Todo aviso, por el motivo que sea (ausencias, atrasos, cambios de disponibilidad o imprevistos), debe ser conversado directamente con el Director del Coro.",
     puntos: [
       "Avisa con la mayor anticipación posible, para que la misa pueda organizarse.",
-      "Cuéntale al Encargado de Coro el motivo y, si corresponde, cuánto tiempo durará la situación.",
+      "Cuéntale al Director del Coro el motivo y, si corresponde, cuánto tiempo durará la situación.",
       "Así se pueden tomar decisiones justas y coordinadas para todo el grupo.",
     ],
     destacado: true,
@@ -54922,7 +54923,7 @@ function RenovacionServicioIntegrante({ user, members, asistencia, eventosDb, li
           <div style={{ fontSize: 10.5, fontWeight: 800, letterSpacing: ".22em", color: "#8a96a8", marginTop: 16 }}>ACCESO SUSPENDIDO</div>
           <div style={{ fontSize: 21, fontWeight: 800, color: "#0f1b2d", marginTop: 6, lineHeight: 1.25 }}>{dijoNo ? `No renovaste tu servicio para el ${anioBloqueo}` : `No firmaste la Renovación de Servicio ${anioBloqueo}`}</div>
           <div style={{ fontSize: 14.5, color: "#4b5869", lineHeight: 1.55, marginTop: 10 }}>
-            Por eso tu acceso al portal está suspendido. Si quieres volver a servir en el coro, conversa con el <b>Encargado del Coro</b>.
+            Por eso tu acceso al portal está suspendido. Si quieres volver a servir en el coro, conversa con el <b>Director del Coro</b>.
           </div>
           <button onClick={onSalir} style={{ marginTop: 22, width: "100%", height: 48, border: "none", borderRadius: 14, background: "#1e3a5f", color: "#fff", fontSize: 15, fontWeight: 800, cursor: "pointer", fontFamily: "inherit" }}>
             Cerrar sesión
@@ -54971,7 +54972,7 @@ function RenovacionServicioIntegrante({ user, members, asistencia, eventosDb, li
           <div style={{ fontSize: 10.5, fontWeight: 800, letterSpacing: ".22em", color: "#8a96a8", marginTop: 16 }}>ACCESO SUSPENDIDO</div>
           <div style={{ fontSize: 21, fontWeight: 800, color: "#0f1b2d", marginTop: 6, lineHeight: 1.25 }}>No respondiste la Renovación de Servicio {anioFirma}</div>
           <div style={{ fontSize: 14.5, color: "#4b5869", lineHeight: 1.55, marginTop: 10 }}>
-            Desde el 1 de diciembre ya no puedes acceder al portal. Se te solicitó y se te recordó muchas veces responder la Renovación de Servicio, y no respondiste a ningún llamado. Para volver a usar el portal, conversa con el <b>Encargado del Coro</b>.
+            Desde el 1 de diciembre ya no puedes acceder al portal. Se te solicitó y se te recordó muchas veces responder la Renovación de Servicio, y no respondiste a ningún llamado. Para volver a usar el portal, conversa con el <b>Director del Coro</b>.
           </div>
           <button onClick={onSalir} style={{ marginTop: 22, width: "100%", height: 48, border: "none", borderRadius: 14, background: "#1e3a5f", color: "#fff", fontSize: 15, fontWeight: 800, cursor: "pointer", fontFamily: "inherit" }}>
             Cerrar sesión
@@ -54991,9 +54992,9 @@ function RenovacionServicioIntegrante({ user, members, asistencia, eventosDb, li
         <div data-bloqueo="1" style={{ background: "#fff", borderRadius: 22, padding: "30px 24px 24px", textAlign: "center", boxShadow: "0 14px 36px rgba(20,40,63,.13)", marginTop: 40 }}>
           <img src="/logo-coro-mj-oficial.jpg" alt="" style={{ height: 96, width: "auto" }} />
           <div style={{ fontSize: 10.5, fontWeight: 800, letterSpacing: ".22em", color: "#8a96a8", marginTop: 16 }}>RENOVACIÓN DE SERVICIO {anioFirma}</div>
-          <div style={{ fontSize: 21, fontWeight: 800, color: "#0f1b2d", marginTop: 6, lineHeight: 1.25 }}>Antes de renovar, conversa con el Encargado del Coro</div>
+          <div style={{ fontSize: 21, fontWeight: 800, color: "#0f1b2d", marginTop: 6, lineHeight: 1.25 }}>Antes de renovar, conversa con el Director del Coro</div>
           <div style={{ fontSize: 14.5, color: "#4b5869", lineHeight: 1.55, marginTop: 10 }}>
-            Tu asistencia es de <b>{pctHoy}%</b>. Para renovar tu servicio para el {anioFirma} debes conversar con el <b>Encargado del Coro</b>, que evaluará tu continuidad y los motivos de tus ausencias. Mientras tanto no puedes usar el portal.
+            Tu asistencia es de <b>{pctHoy}%</b>. Para renovar tu servicio para el {anioFirma} debes conversar con el <b>Director del Coro</b>, que evaluará tu continuidad y los motivos de tus ausencias. Mientras tanto no puedes usar el portal.
           </div>
           <button onClick={onSalir} style={{ marginTop: 22, width: "100%", height: 48, border: "none", borderRadius: 14, background: "#1e3a5f", color: "#fff", fontSize: 15, fontWeight: 800, cursor: "pointer", fontFamily: "inherit" }}>
             Cerrar sesión
@@ -55105,7 +55106,7 @@ function CompromisoNuevo({ perfil, onAceptado, onEliminado }) {
         {fin === "si" ? (
           <RsGracias
             titulo="¡Gracias por tu compromiso!"
-            texto="Tu Compromiso de Servicio quedó firmado. Ahora el Encargado del Coro revisará tu solicitud y te avisaremos cuando puedas ingresar al portal."
+            texto="Tu Compromiso de Servicio quedó firmado. Ahora el Director del Coro revisará tu solicitud y te avisaremos cuando puedas ingresar al portal."
             boton="Continuar"
             onOk={onAceptado}
           />
@@ -55225,9 +55226,9 @@ function AdminRenovaciones({ members, asistencia, eventosDb }) {
     const pend = listas.pend.map((it) => String(it.m.id));
     const conv = listas.conversar.map((it) => String(it.m.id));
     if (!pend.length && !conv.length) return window.alert("No hay integrantes sin firmar.");
-    if (!window.confirm(`¿Enviar recordatorio push a ${pend.length + conv.length} integrante${pend.length + conv.length === 1 ? "" : "s"} que no han firmado la Renovación de Servicio ${anio}?\n\n«Indica si renovarás tu participación en el coro conversando con el Encargado del Coro hasta el ${RS_RECORDAR_HASTA}. Si no respondes, se asumirá que no continuarás en el coro.»`)) return;
+    if (!window.confirm(`¿Enviar recordatorio push a ${pend.length + conv.length} integrante${pend.length + conv.length === 1 ? "" : "s"} que no han firmado la Renovación de Servicio ${anio}?\n\n«Indica si renovarás tu participación en el coro conversando con el Director del Coro hasta el ${RS_RECORDAR_HASTA}. Si no respondes, se asumirá que no continuarás en el coro.»`)) return;
     setProc("recordar");
-    const msg = `Indica si renovarás tu participación en el coro conversando con el Encargado del Coro hasta el ${RS_RECORDAR_HASTA}. Si no respondes, se asumirá que no continuarás en el coro.`;
+    const msg = `Indica si renovarás tu participación en el coro conversando con el Director del Coro hasta el ${RS_RECORDAR_HASTA}. Si no respondes, se asumirá que no continuarás en el coro.`;
     const ids = [...pend, ...conv];
     if (ids.length) sendPushToUsers(ids, `Renovación de Servicio ${anio} pendiente`, msg);
     setProc("");
@@ -55617,7 +55618,7 @@ function Reglamento() {
                   fontWeight: 600,
                 }}
               >
-                Recuerda: todos los avisos, por el motivo que sea, se conversan con el Encargado de Coro.
+                Recuerda: todos los avisos, por el motivo que sea, se conversan con el Director del Coro.
               </div>
             )}
           </div>
@@ -55634,7 +55635,7 @@ function Reglamento() {
         }}
       >
         Este reglamento aplica a todos los integrantes del coro. Cualquier duda se resuelve
-        conversando con el Encargado de Coro.
+        conversando con el Director del Coro.
       </p>
     </div>
   );
