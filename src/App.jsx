@@ -42045,6 +42045,7 @@ function FotoCredencialPedido({ user, listo }) {
           <>
             <h3>{actual ? "Tu credencial del coro" : "Sube tu foto para la credencial del coro"}</h3>
             <p>{actual ? "Así quedará. Si quieres, puedes cambiar la foto." : "De frente, con buena luz, fondo claro y sin lentes de sol ni gorro."}</p>
+            {!actual && <p style={{ fontSize: 12.5 }}>El QR de la credencial mostrará tu nombre, foto, cuerda y RUT, para acreditarnos ante autoridades.</p>}
             <FotoCredencialEditor
               m={user}
               anterior={actual}
@@ -42062,7 +42063,7 @@ function FotoCredencialPedido({ user, listo }) {
     document.body
   );
 }
-// Cada integrante decide si el QR de su credencial muestra su RUT completo y su correo
+// El QR siempre muestra el RUT; cada integrante decide si además muestra su correo
 function CrAutorizar({ user, d, setD }) {
   const k = String(user.id);
   const [guardando, setGuardando] = useState(false);
@@ -42079,8 +42080,8 @@ function CrAutorizar({ user, d, setD }) {
     <label className="crd-aut">
       <input type="checkbox" checked={si} disabled={guardando} onChange={cambiar} />
       <span>
-        <b>Autorizo mostrar mi RUT y mi correo</b>
-        <small>{err ? "No se pudo guardar. Intenta de nuevo." : "Los verá cualquier persona que escanee el QR de mi credencial. Puedo cambiarlo cuando quiera."}</small>
+        <b>Mostrar también mi correo</b>
+        <small>{err ? "No se pudo guardar. Intenta de nuevo." : "Quien escanee tu credencial verá tu foto, nombre, cuerda y RUT. El correo es opcional."}</small>
       </span>
     </label>
   );
@@ -42442,7 +42443,10 @@ function AdminCredenciales({ members }) {
           onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
         />
       </label>
-      <div className="acc-s" style={{ marginBottom: 6 }}>Autorizan mostrar RUT y correo: {lista.filter((m) => d.autoriza[String(m.id)]).length} de {lista.length}</div>
+      <div className="acc-s" style={{ marginBottom: 6 }}>El QR muestra el RUT de todos. Correo visible: {lista.filter((m) => d.autoriza[String(m.id)]).length} de {lista.length}</div>
+      {lista.some((m) => !String(m.rut || "").trim()) && (
+        <div className="acc-msg error" style={{ marginBottom: 8 }}>Sin RUT registrado: {lista.filter((m) => !String(m.rut || "").trim()).map((m) => mjNombreApellido(m.nombre)).join(", ")}. Agrégalo en «Datos» para que salga en su credencial.</div>
+      )}
       <button className="cr-b pri" onClick={compartir}>Compartir link para subir la foto</button>
       <button className="cr-b" disabled={!!proc || !con.length} onClick={() => imprenta(con)}>{proc === "pdf" ? `Preparando ${avance}…` : `Descargar PDF para la imprenta (${con.length})`}</button>
       <div className="acc-dos">

@@ -2,9 +2,8 @@
 //
 // Verifica una credencial escaneada (QR → https://coromisionerosdejesus.cl/?c=<código>).
 // Público, sin login: entrega lo que va impreso en la credencial (nombre, cuerda y foto), el lugar de
-// servicio y el RUT con los primeros dígitos ocultos (basta para compararlo con el carnet).
-// El RUT completo y el correo solo salen si la propia persona lo autorizó
-// (config "credencial_datos_<id>" = { ok: true, en }). Si ya no es integrante no entrega ningún dato.
+// servicio y el RUT completo (el coro lo necesita para acreditarse ante autoridades).
+// El correo solo sale si la propia persona lo autorizó (config "credencial_datos_<id>" = { ok: true, en }). Si ya no es integrante no entrega ningún dato.
 // Códigos: config "credencial_codigo_<idIntegrante>" = { c: "<código>" }
 import { SB_URL, SB_KEY } from "./recordatorio-checkin.js";
 
@@ -26,12 +25,10 @@ async function config(key) {
   return f[0] ? leer(f[0].value) : null;
 }
 
-// "12345678-5" → "12.345.678-5" · oculto → "••.•••.678-5"
-function rutFmt(rut, completo) {
+// "12345678-5" → "12.345.678-5"
+function rutFmt(rut) {
   const x = String(rut || "").replace(/[^0-9kK]/g, "").toUpperCase();
-  if (x.length < 7) return "";
-  const n = x.slice(0, -1).replace(/\B(?=(\d{3})+(?!\d))/g, ".");
-  return `${completo ? n : n.slice(0, -3).replace(/\d/g, "•") + n.slice(-3)}-${x.slice(-1)}`;
+  return x.length < 7 ? "" : `${x.slice(0, -1).replace(/\B(?=(\d{3})+(?!\d))/g, ".")}-${x.slice(-1)}`;
 }
 
 export default async function handler(req, res) {
@@ -56,7 +53,6 @@ export default async function handler(req, res) {
     }
     if (!vigente) return res.status(200).json({ ok: true, estado: "no_vigente" });
     const [f, aut, serv] = await Promise.all([config(`credencial_foto_${id}`), config(`credencial_datos_${id}`), config("credencial_servicio")]);
-    const completo = !!(aut && aut.ok);
     const sig = await config(m.cuerda === "Admin" ? `renov_campana_${anio + 1}` : `renov_${anio + 1}_${id}`);
     if (sig && (m.cuerda === "Admin" || sig.r === "si")) hasta = anio + 1;
     return res.status(200).json({
@@ -66,8 +62,8 @@ export default async function handler(req, res) {
       codigo: c,
       hasta,
       foto: (f && f.url) || "",
-      rut: rutFmt(m.rut, completo),
-      correo: completo ? m.email || "" : "",
+      rut: rutFmt(m.rut),
+      correo: aut && aut.ok ? m.email || "" : "",
       servicio: (serv && serv.lugar) || "Capilla Sagrada Familia, Maipú",
     });
   } catch (e) {
