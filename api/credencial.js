@@ -47,18 +47,24 @@ export default async function handler(req, res) {
     const m = (await sb(`integrantes?select=id,nombre,cuerda,cuerda_vocal,cargo,genero,rut,email,activo,acceso&id=eq.${encodeURIComponent(id)}&limit=1`))[0];
     let vigente = !!m && m.activo !== false && (m.acceso || "aprobado") === "aprobado" && !!(m.cuerda || "").trim();
     // Quien contestó «No renuevo» deja de ser integrante el 1 de enero de ese año (salvo que el director lo habilite)
+    const anio = Number(new Intl.DateTimeFormat("en-CA", { timeZone: "America/Santiago", year: "numeric" }).format(new Date()));
+    let hasta = 0; // último año para el que renovó su servicio
     if (vigente && m.cuerda !== "Admin") {
-      const anio = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Santiago", year: "numeric" }).format(new Date());
       const [r, d] = await Promise.all([config(`renov_${anio}_${id}`), config(`renov_desbloqueo_${anio}_${id}`)]);
       if (r && r.r === "no" && !d) vigente = false;
+      if (r && r.r === "si") hasta = anio;
     }
     if (!vigente) return res.status(200).json({ ok: true, estado: "no_vigente" });
     const [f, aut, serv] = await Promise.all([config(`credencial_foto_${id}`), config(`credencial_datos_${id}`), config("credencial_servicio")]);
     const completo = !!(aut && aut.ok);
+    const sig = await config(m.cuerda === "Admin" ? `renov_campana_${anio + 1}` : `renov_${anio + 1}_${id}`);
+    if (sig && (m.cuerda === "Admin" || sig.r === "si")) hasta = anio + 1;
     return res.status(200).json({
       ok: true,
       estado: "vigente",
       integrante: { nombre: m.nombre, cuerda: m.cuerda, cuerda_vocal: m.cuerda_vocal, cargo: m.cargo, genero: m.genero },
+      codigo: c,
+      hasta,
       foto: (f && f.url) || "",
       rut: rutFmt(m.rut, completo),
       correo: completo ? m.email || "" : "",

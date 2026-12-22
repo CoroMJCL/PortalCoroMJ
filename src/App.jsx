@@ -41676,22 +41676,28 @@ function VerificarCredencial() {
   const texto = !r ? "" : r.error ? "Revisa tu conexión e intenta de nuevo." : m ? "" : r.estado === "no_vigente" ? "Esta persona ya no es integrante activa del coro." : "Este código no corresponde a ningún integrante del coro.";
   const mal = r && !r.error && !m;
   return (
-    <div style={{ minHeight: "100vh", background: "#f3f6fa", fontFamily: "'Plus Jakarta Sans',Inter,system-ui,sans-serif", color: "#0f1b2d", padding: "28px 18px 40px", boxSizing: "border-box" }}>
+    <div style={{ position: "fixed", inset: 0, overflowY: "auto", WebkitOverflowScrolling: "touch", background: "#f3f6fa", fontFamily: "'Plus Jakarta Sans',Inter,system-ui,sans-serif", color: "#0f1b2d", padding: "28px 18px 40px", boxSizing: "border-box" }}>
       <style>{G}</style>
       <div style={{ maxWidth: 400, margin: "0 auto", background: "#fff", borderRadius: 26, overflow: "hidden", textAlign: "center", boxShadow: "0 18px 44px rgba(20,40,63,.13)" }}>
         <div style={{ height: 6, background: "linear-gradient(100deg,#8f6b3a,#e7cf9f 28%,#b98f55 50%,#f0dcb2 72%,#94703c)" }} />
         <div style={{ padding: "24px 22px 28px" }}>
-          <img src="/logo-coro-mj-oficial.jpg" alt="Coro Misioneros de Jesús" style={{ height: 104, width: "auto" }} />
-          {m && r.foto && <img src={r.foto} alt={m.nombre} style={{ display: "block", width: 186, height: 248, objectFit: "cover", borderRadius: 18, margin: "18px auto 0" }} />}
+          <img src="/logo-coro-mj-oficial.jpg" alt="Coro Misioneros de Jesús" style={{ height: 88, width: "auto" }} />
+          {m && r.foto && <img src={r.foto} alt={m.nombre} style={{ display: "block", width: 156, height: 208, objectFit: "cover", borderRadius: 18, margin: "14px auto 0" }} />}
           {m && (
             <>
               <div style={{ fontSize: 26, fontWeight: 800, letterSpacing: "-0.02em", marginTop: 16, lineHeight: 1.15 }}>{mjNombreApellido(m.nombre)}</div>
               <div style={{ fontSize: 16, fontWeight: 700, color: "#94703c", marginTop: 4 }}>{crRol(m)}</div>
             </>
           )}
+          <div role="status" style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 9, marginTop: 14, padding: "12px 14px", borderRadius: 14, fontSize: 17, fontWeight: 800, background: mal ? "#fcebea" : "#e8eef7", color: mal ? "#a32a1f" : "#1e3a5f" }}>
+            {(m || mal) && (
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">{m ? <path d="M5 12.5l4.5 4.5L19 7.5" /> : <path d="M6 6l12 12M18 6L6 18" />}</svg>
+            )}
+            {titulo}
+          </div>
           {m && (
             <dl style={{ margin: "18px 0 0", textAlign: "left", borderTop: "1px solid #edf1f6" }}>
-              {[["RUT", r.rut], ["Correo", r.correo], ["Presta servicio en", r.servicio]].filter((x) => x[1]).map(([t, v]) => (
+              {[["RUT", r.rut], ["Correo", r.correo], ["Presta servicio en", r.servicio], ["Vigente hasta", r.hasta ? `31 de diciembre de ${r.hasta}` : ""], ["Credencial N°", r.codigo]].filter((x) => x[1]).map(([t, v]) => (
                 <div key={t} style={{ display: "flex", justifyContent: "space-between", gap: 14, padding: "11px 2px", borderBottom: "1px solid #edf1f6", fontSize: 14.5 }}>
                   <dt style={{ color: "#6b7a90", flexShrink: 0 }}>{t}</dt>
                   <dd style={{ margin: 0, fontWeight: 700, textAlign: "right", overflowWrap: "anywhere" }}>{v}</dd>
@@ -41699,15 +41705,21 @@ function VerificarCredencial() {
               ))}
             </dl>
           )}
-          <div role="status" style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 9, marginTop: 20, padding: "13px 14px", borderRadius: 14, fontSize: 17, fontWeight: 800, background: mal ? "#fcebea" : "#e8eef7", color: mal ? "#a32a1f" : "#1e3a5f" }}>
-            {(m || mal) && (
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">{m ? <path d="M5 12.5l4.5 4.5L19 7.5" /> : <path d="M6 6l12 12M18 6L6 18" />}</svg>
-            )}
-            {titulo}
-          </div>
           {texto && <div style={{ fontSize: 14.5, color: "#4b5869", lineHeight: 1.5, marginTop: 12 }}>{texto}</div>}
           {r && r.error && <button type="button" onClick={pedir} style={{ marginTop: 14, height: 46, padding: "0 22px", border: "none", borderRadius: 13, background: "#1e3a5f", color: "#fff", font: "inherit", fontWeight: 800, cursor: "pointer" }}>Reintentar</button>}
           {m && <div style={{ fontSize: 12.5, color: "#6b7a90", marginTop: 12 }}>Verificado el {new Date().toLocaleDateString("es-CL", { day: "numeric", month: "long", year: "numeric" })} a las {new Date().toLocaleTimeString("es-CL", { hour: "2-digit", minute: "2-digit", hour12: false })}</div>}
+          {r && !r.error && (
+            <div style={{ marginTop: 20, padding: "16px 16px 18px", borderRadius: 18, background: "#fbf8f1", border: "1px solid #eee4cf" }}>
+              <div style={{ fontSize: 15.5, fontWeight: 800 }}>Coro Misioneros de Jesús</div>
+              <div style={{ fontSize: 13.5, color: "#5b6779", lineHeight: 1.45, marginTop: 3 }}>Coro católico de música litúrgica<br />Director: Máximo Henríquez</div>
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, marginTop: 13 }}>
+                {[["WhatsApp", "https://wa.me/56940042905"], ["Instagram", "https://www.instagram.com/coromjesus"]].map(([t, u]) => (
+                  <a key={t} href={u} target="_blank" rel="noopener noreferrer" style={{ display: "flex", alignItems: "center", justifyContent: "center", height: 44, borderRadius: 12, background: "#fff", border: "1px solid #d5deea", color: "#1e3a5f", fontSize: 14, fontWeight: 800, textDecoration: "none" }}>{t}</a>
+                ))}
+              </div>
+              <a href="/" style={{ display: "inline-block", marginTop: 13, fontSize: 13.5, fontWeight: 700, color: "#1e3a5f" }}>coromisionerosdejesus.cl</a>
+            </div>
+          )}
         </div>
       </div>
     </div>
