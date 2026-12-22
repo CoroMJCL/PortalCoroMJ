@@ -41474,7 +41474,8 @@ async function mjDarDeBaja(member) {
 
 // ══════════════════════════════════════════════════════════════════════════
 // FOTO PARA LA CREDENCIAL
-// config "credencial_config" = { modo: "no" | "recordar" | "obligatoria" }
+// config "credencial_config" = { modo: "no" | "recordar" | "obligatoria", en }
+// Desde el 22-12-2026 la foto se pide siempre (antiguos y nuevos): un "no" sin fecha "en" es anterior a eso y cuenta como "recordar"
 // config "credencial_foto_<id>" = { url, en }   (foto 3x4, 900x1200, bucket avatars)
 // ══════════════════════════════════════════════════════════════════════════
 const CR_FOTO = "credencial_foto_";
@@ -41483,11 +41484,12 @@ const crPideFoto = (m) => !!m && m.activo !== false && !esVisita(m) && m.cuerda 
 async function crCargar() {
   const rows = await mjConfigPorPrefijo("credencial_");
   if (!rows) return null;
-  const out = { modo: "no", fotos: {}, autoriza: {}, servicio: CR_SERVICIO };
+  // Lectura vacía (sin permiso o sesión vencida): no se sabe quién tiene foto, así que no se pide
+  const out = { modo: rows.length ? "recordar" : "no", fotos: {}, autoriza: {}, servicio: CR_SERVICIO };
   rows.forEach((x) => {
     if (x.key.startsWith("credencial_datos_")) out.autoriza[x.key.slice("credencial_datos_".length)] = !!(x.value && x.value.ok);
     else if (x.key === "credencial_servicio") out.servicio = (x.value && x.value.lugar) || CR_SERVICIO;
-    else if (x.key === "credencial_config") out.modo = (x.value && x.value.modo) || "no";
+    else if (x.key === "credencial_config") out.modo = !x.value || !x.value.modo || (x.value.modo === "no" && !x.value.en) ? "recordar" : x.value.modo;
     else if (x.key.startsWith(CR_FOTO) && x.value && x.value.url) out.fotos[x.key.slice(CR_FOTO.length)] = x.value;
   });
   return out;
@@ -42342,7 +42344,7 @@ function AdminCredenciales({ members }) {
   const elegido = sel != null ? lista.find((m) => m.id === sel) : null;
   const cambiarModo = async (modo) => {
     setProc("modo");
-    const ok = await setConfig("credencial_config", JSON.stringify({ modo }));
+    const ok = await setConfig("credencial_config", JSON.stringify({ modo, en: new Date().toISOString() }));
     if (ok) setD((x) => ({ ...x, modo }));
     setMsg(ok ? null : { t: "No se pudo guardar. Intenta de nuevo.", error: true });
     setProc("");
@@ -42426,7 +42428,7 @@ function AdminCredenciales({ members }) {
         ))}
       </div>
       <div className="acc-s" style={{ marginBottom: 16 }}>
-        {d.modo === "no" ? "A nadie se le pide todavía." : d.modo === "recordar" ? "Les aparece cada vez que entran, pero pueden dejarla para después." : "Nadie puede usar el portal hasta subir su foto."}
+        {d.modo === "no" ? "No se le pide a nadie." : d.modo === "recordar" ? "Les aparece al entrar a todos los que no tienen foto, también a los nuevos, pero pueden dejarla para después." : "Nadie puede usar el portal hasta subir su foto, tampoco los nuevos."}
       </div>
       <label className="acc-f" style={{ marginTop: 0, marginBottom: 14 }}>
         Parroquia o capilla que muestra el QR
