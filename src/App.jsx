@@ -2677,7 +2677,7 @@ function AppInner() {
       if (localStorage.getItem("mj_sesion") === "1" && localStorage.getItem("sb_refresh_token")) return "restaurando";
     } catch (e) {}
     // Link de convocatoria (?confirmar=fecha) sin sesión: directo al login
-    if (mjFechaConfirmarURL()) return "login";
+    if (mjFechaConfirmarURL() || mjLinkFotoURL()) return "login";
     return "landing";
   })();
   const [view, setView] = useState(_initialView);
@@ -2700,7 +2700,7 @@ function AppInner() {
             localStorage.removeItem("mj_sesion");
           } catch (x) {}
         }
-        setView("landing");
+        setView(mjLinkFotoURL() ? "login" : "landing");
       }
     })();
     return () => {
@@ -16255,6 +16255,14 @@ function mjFiltrarPautasPorAcceso(pautas, accesos, user, conv) {
   });
 }
 
+// Link directo para subir la foto de la credencial: /?foto=credencial
+const mjLinkFotoURL = () => {
+  try {
+    return new URLSearchParams(window.location.search).get("foto") === "credencial";
+  } catch (e) {
+    return false;
+  }
+};
 function mjFechaConfirmarURL() {
   try {
     const f = new URLSearchParams(window.location.search).get("confirmar");
@@ -41625,20 +41633,30 @@ function FotoCredencialPedido({ user, listo }) {
     }
   });
   const [gracias, setGracias] = useState(false);
+  const [porLink, setPorLink] = useState(mjLinkFotoURL); // llegó desde el link: se abre siempre, aunque ya tenga foto
   const aplica = !!(user && user.id) && crPideFoto(user);
   useEffect(() => {
     if (aplica) crCargar().then(setD);
   }, [aplica, user && user.id]);
-  if (!aplica || !listo || !d || !_mjPausas || mjEnPausa(user.id)) return null;
-  const falta = d.modo !== "no" && !d.fotos[String(user.id)];
-  if (!gracias && (!falta || omitida)) return null;
-  const obligatoria = d.modo === "obligatoria" && !esCuerdaAdmin(user);
+  if (!aplica || !listo || !d || !_mjPausas || (mjEnPausa(user.id) && !porLink)) return null;
+  const actual = d.fotos[String(user.id)];
+  const falta = d.modo !== "no" && !actual;
+  if (!gracias && !porLink && (!falta || omitida)) return null;
+  const obligatoria = falta && d.modo === "obligatoria" && !mjEnPausa(user.id) && !esCuerdaAdmin(user);
   const cerrar = () => {
     try {
       sessionStorage.setItem("mj_foto_cred", "1");
     } catch (e) {}
     setOmitida(true);
     setGracias(false);
+    if (porLink) {
+      setPorLink(false);
+      try {
+        const u = new URL(window.location.href);
+        u.searchParams.delete("foto");
+        window.history.replaceState(null, "", u.toString());
+      } catch (e) {}
+    }
   };
   return createPortal(
     <div className="acc-fondo" style={{ zIndex: 9200 }}>
@@ -41652,16 +41670,18 @@ function FotoCredencialPedido({ user, listo }) {
           </>
         ) : (
           <>
-            <h3>Necesitamos tu foto para la credencial del coro</h3>
-            <p>De frente, con buena luz, fondo claro y sin lentes de sol ni gorro.</p>
+            <h3>{actual ? "Tu foto para la credencial ya está guardada" : "Necesitamos tu foto para la credencial del coro"}</h3>
+            {actual && <img src={actual.url} alt="Tu foto de credencial" style={{ width: 120, height: 160, objectFit: "cover", borderRadius: 12, display: "block", margin: "14px auto 0" }} />}
+            <p>{actual ? "Si quieres, puedes cambiarla." : "De frente, con buena luz, fondo claro y sin lentes de sol ni gorro."}</p>
             <FotoCredencialEditor
               mid={user.id}
+              anterior={actual}
               onListo={(v) => {
                 setD((x) => ({ ...x, fotos: { ...x.fotos, [String(user.id)]: v } }));
                 setGracias(true);
               }}
             />
-            {!obligatoria && <button type="button" className="cr-b" onClick={cerrar}>Ahora no</button>}
+            {!obligatoria && <button type="button" className="cr-b" onClick={cerrar}>{actual ? "Entrar al portal" : "Ahora no"}</button>}
           </>
         )}
       </div>
@@ -41676,7 +41696,7 @@ function FotoCredencialPerfil({ user }) {
     if (aplica) crCargar().then(setD);
   }, [aplica, user && user.id]);
   const f = d && d.fotos[String(user.id)];
-  if (!aplica || !d || (d.modo === "no" && !f)) return null;
+  if (!aplica || !d) return null;
   return (
     <div style={{ background: "#fff", border: "1px solid #e6ecf4", borderRadius: 18, padding: 18, marginBottom: 20, maxWidth: 420, fontFamily: "var(--font-sans)" }}>
       <div style={{ fontSize: 16, fontWeight: 800, color: "#0f1b2d" }}>Foto para la credencial</div>
@@ -41775,9 +41795,20 @@ function AdminCredenciales({ members }) {
   const recordar = async () => {
     if (!window.confirm(`¿Enviar una notificación a ${sinActivos.length} integrante${sinActivos.length === 1 ? "" : "s"} que no han subido su foto?`)) return;
     setProc("push");
-    const r = await sendPushToUsers(sinActivos.map((m) => String(m.id)), "Falta tu foto para la credencial", "Entra al portal del coro y sube tu foto. Toma menos de un minuto.");
+    const r = await sendPushToUsers(sinActivos.map((m) => String(m.id)), "Falta tu foto para la credencial", "Toca aquí para subirla. Toma menos de un minuto.", "/?foto=credencial");
     setMsg(r && r.ok ? { t: "Recordatorio enviado." } : { t: "No se pudo enviar el recordatorio.", error: true });
     setProc("");
+  };
+  const compartir = async () => {
+    const link = `${MJ_SITE}/?foto=credencial`;
+    const texto = `Hola a todos. Necesitamos la foto de cada uno para hacer las credenciales del coro.\n\nToca este link, entra con tu correo y contraseña del portal y sube tu foto:\n${link}\n\nDe frente, con buena luz, fondo claro y sin lentes de sol ni gorro.`;
+    try {
+      if (navigator.share) return await navigator.share({ text: texto });
+      await navigator.clipboard.writeText(texto);
+      setMsg({ t: "Mensaje copiado. Pégalo en el WhatsApp del coro." });
+    } catch (e) {
+      if (!e || e.name !== "AbortError") window.prompt("Copia el link:", link);
+    }
   };
   const limpio = (t) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Za-z0-9 _-]/g, "").trim();
   const descargar = async () => {
@@ -41826,9 +41857,10 @@ function AdminCredenciales({ members }) {
       <div className="acc-s" style={{ marginBottom: 16 }}>
         {d.modo === "no" ? "A nadie se le pide todavía." : d.modo === "recordar" ? "Les aparece cada vez que entran, pero pueden dejarla para después." : "Nadie puede usar el portal hasta subir su foto."}
       </div>
+      <button className="cr-b pri" onClick={compartir}>Compartir link para subir la foto</button>
       <div className="acc-dos">
-        <button className="cr-b pri" disabled={!!proc || !con.length} onClick={descargar}>{proc === "zip" ? "Preparando…" : `Descargar fotos (${con.length})`}</button>
-        <button className="cr-b" disabled={!!proc || !sinActivos.length || d.modo === "no"} onClick={recordar}>{proc === "push" ? "Enviando…" : `Recordar a quienes faltan (${sinActivos.length})`}</button>
+        <button className="cr-b" disabled={!!proc || !con.length} onClick={descargar}>{proc === "zip" ? "Preparando…" : `Descargar fotos (${con.length})`}</button>
+        <button className="cr-b" disabled={!!proc || !sinActivos.length} onClick={recordar}>{proc === "push" ? "Enviando…" : `Recordar a quienes faltan (${sinActivos.length})`}</button>
       </div>
       <div className="acc-chips" style={{ marginTop: 18 }}>
         {[["todos", "Todos", lista.length], ["con", "Con foto", con.length], ["sin", "Faltan", sin.length]].map(([id, t, n]) => (
