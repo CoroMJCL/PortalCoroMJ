@@ -15,6 +15,7 @@ import { versionActual, versionPublicada } from "./ActualizacionApp";
 import CursoGuitarra from "./CursoGuitarra";
 import EstudioMJ from "./EstudioMJ";
 import { PDFDocument } from "pdf-lib";
+import qrcode from "./qrcode";
 import { createPortal } from "react-dom";
 
 // ══════════════════════════════════════════
@@ -4051,6 +4052,7 @@ function AppInner() {
         <div className="spl-pie">Portal de integrantes</div>
       </div>
     );
+  if (crCodigoURL()) return <VerificarCredencial />;
   if (mjEsListaPublica()) return <ListaPublicaConvocatoria />;
   if (mjEsAsistenciaPublica()) return <ListaPublicaAsistencia />;
 
@@ -41540,9 +41542,15 @@ const CR_CSS = `
 .crd-btn em{font-style:normal;flex-shrink:0;border-radius:999px;background:#1e3a5f;color:#fff;font-size:13px;font-weight:800;padding:9px 15px}
 .crd{position:relative;width:calc(var(--mm)*54);height:calc(var(--mm)*86);box-sizing:border-box;margin:14px auto 0;background:linear-gradient(180deg,#fbfaf7 0%,#fff 70%);border-radius:calc(var(--mm)*3.2);overflow:hidden;box-shadow:0 0 0 1px #e4dfd4,0 2px 4px rgba(30,40,60,.08),0 18px 40px rgba(20,40,63,.2);font-family:var(--font-sans);text-align:left;color:#14233a}
 .crd-ondas{position:absolute;left:0;right:0;bottom:0;width:100%;height:calc(var(--mm)*36);pointer-events:none;-webkit-mask-image:radial-gradient(ellipse 34% 48% at 83% 63%,transparent 62%,#000 100%);mask-image:radial-gradient(ellipse 34% 48% at 83% 63%,transparent 62%,#000 100%)}
-.crd-lado{position:absolute;left:0;top:0;width:calc(var(--mm)*14);height:calc(var(--mm)*53.34);display:flex;align-items:center;justify-content:center}
-.crd-lado span{writing-mode:vertical-rl;transform:rotate(180deg);white-space:nowrap;font-size:calc(var(--mm)*2.55);font-weight:700;letter-spacing:.13em;color:#1e3a5f}
-.crd-lado:after{content:"";position:absolute;right:calc(var(--mm)*1.6);top:calc(var(--mm)*4);bottom:calc(var(--mm)*4);width:calc(var(--mm)*.35);background:linear-gradient(180deg,#8f6b3a,#e7cf9f 45%,#b08a52 70%,#8f6b3a)}
+.crd-lado{position:absolute;left:0;top:0;width:calc(var(--mm)*14);height:calc(var(--mm)*53.34);box-sizing:border-box;padding-top:calc(var(--mm)*15);display:flex;align-items:center;justify-content:center}
+.crd-lado span{writing-mode:vertical-rl;transform:rotate(180deg);white-space:nowrap;font-size:calc(var(--mm)*2);font-weight:700;letter-spacing:.09em;color:#1e3a5f}
+.crd-lado:after{content:"";position:absolute;right:calc(var(--mm)*1.6);top:calc(var(--mm)*17);bottom:calc(var(--mm)*4);width:calc(var(--mm)*.35);background:linear-gradient(180deg,#8f6b3a,#e7cf9f 45%,#b08a52 70%,#8f6b3a)}
+.crd-qr{position:absolute;left:calc(var(--mm)*2.2);top:calc(var(--mm)*3.6);width:calc(var(--mm)*9.6);height:calc(var(--mm)*9.6);padding:0;border:none;background:none;display:block}
+.crd-qr svg{display:block;width:100%;height:100%}
+button.crd-qr{cursor:pointer}
+.crd-qrg{position:absolute;inset:0;z-index:3;background:#fff;border:none;font:inherit;font-family:var(--font-sans);color:#0f1b2d;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:24px;cursor:pointer;padding:24px}
+.crd-qrg svg{width:min(76vw,56vh);height:auto}
+.crd-qrg b{font-size:18px;font-weight:800}
 .crd-foto{position:absolute;right:0;top:0;width:calc(var(--mm)*40);height:calc(var(--mm)*53.34);border-bottom-left-radius:calc(var(--mm)*7);overflow:hidden;background:#e9edf2}
 .crd-foto>svg,.crd-foto>img.fija{width:100%;height:100%;display:block;object-fit:cover}
 .crd-pie{position:absolute;left:calc(var(--mm)*4.6);top:calc(var(--mm)*57.6);width:calc(var(--mm)*28.5);font-size:calc(var(--mm)*4.4)}
@@ -41573,7 +41581,130 @@ function crRol(m) {
   if (esDirectorCoro(m)) return "Director Coro";
   return (m.cuerda === "Admin" || esCuerdaContador(m) ? (m.cuerda_vocal || "").trim() : (m.cuerda || "").trim()) || rolFullLabel(m);
 }
-function CredencialCoro({ m, ancho = 280, children }) {
+// ── Código QR de la credencial ──
+// Cada integrante tiene un código fijo (config "credencial_codigo_<id>" = { c }). El QR abre /?c=<código>,
+// que muestra si es integrante vigente. El código nunca cambia: va impreso en la credencial.
+const CR_LETRAS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+const _crCodigos = {};
+const _crPidiendo = {};
+function crCodigoDe(mid) {
+  const k = String(mid);
+  if (_crCodigos[k]) return _crCodigos[k];
+  try {
+    return (_crCodigos[k] = localStorage.getItem(`mj_cred_codigo_${k}`) || "");
+  } catch (e) {
+    return "";
+  }
+}
+async function crLeerCodigo(k) {
+  const rows = await mjConfigPorPrefijo(`credencial_codigo_${k}`);
+  if (!rows) throw new Error("No se pudo leer el código");
+  const f = rows.find((x) => x.key === `credencial_codigo_${k}`);
+  return (f && f.value && f.value.c) || "";
+}
+function crAsegurarCodigo(mid) {
+  const k = String(mid);
+  const ya = crCodigoDe(k);
+  if (ya) return Promise.resolve(ya);
+  if (_crPidiendo[k]) return _crPidiendo[k];
+  _crPidiendo[k] = (async () => {
+    let c = await crLeerCodigo(k);
+    if (!c) {
+      const azar = crypto.getRandomValues(new Uint8Array(6));
+      const nuevo = [...azar].map((x) => CR_LETRAS[x % CR_LETRAS.length]).join("");
+      // ignore-duplicates: si otro teléfono lo creó al mismo tiempo, vale el primero
+      await fetch(`${SUPABASE_URL}/rest/v1/config`, {
+        method: "POST",
+        headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${_authToken || SUPABASE_KEY}`, "Content-Type": "application/json", Prefer: "resolution=ignore-duplicates,return=minimal" },
+        body: JSON.stringify({ key: `credencial_codigo_${k}`, value: JSON.stringify({ c: nuevo }) }),
+      });
+      c = await crLeerCodigo(k); // se usa solo lo que quedó guardado
+    }
+    if (!c) throw new Error("No se pudo crear el código");
+    _crCodigos[k] = c;
+    try {
+      localStorage.setItem(`mj_cred_codigo_${k}`, c);
+    } catch (e) {}
+    return c;
+  })().finally(() => delete _crPidiendo[k]);
+  return _crPidiendo[k];
+}
+function crQr(codigo) {
+  const q = qrcode(0, "M");
+  q.addData(`${MJ_SITE}/?c=${codigo}`);
+  q.make();
+  const n = q.getModuleCount();
+  let d = "";
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (q.isDark(y, x)) d += `M${x} ${y}h1v1h-1z`;
+  return { n, d };
+}
+function CrQr({ codigo }) {
+  const { n, d } = useMemo(() => crQr(codigo), [codigo]);
+  return (
+    <svg viewBox={`0 0 ${n} ${n}`} shapeRendering="crispEdges" role="img" aria-label="Código QR de la credencial">
+      <path d={d} fill="#0f1b2d" />
+    </svg>
+  );
+}
+// Página pública que se abre al escanear el QR
+function crCodigoURL() {
+  try {
+    return (new URLSearchParams(window.location.search).get("c") || "").trim();
+  } catch (e) {
+    return "";
+  }
+}
+function VerificarCredencial() {
+  const [r, setR] = useState(null); // null: cargando · { error } · respuesta de /api/credencial
+  const pedir = () => {
+    setR(null);
+    fetch(`/api/credencial?c=${encodeURIComponent(crCodigoURL())}`)
+      .then((x) => x.json())
+      .then((x) => setR(x && x.ok ? x : { error: true }))
+      .catch(() => setR({ error: true }));
+  };
+  useEffect(pedir, []);
+  const m = r && r.estado === "vigente" ? r.integrante : null;
+  const titulo = !r ? "Verificando…" : r.error ? "No se pudo verificar" : m ? "Integrante vigente" : r.estado === "no_vigente" ? "Credencial no vigente" : "Credencial no reconocida";
+  const texto = !r ? "" : r.error ? "Revisa tu conexión e intenta de nuevo." : m ? "" : r.estado === "no_vigente" ? "Esta persona ya no es integrante activa del coro." : "Este código no corresponde a ningún integrante del coro.";
+  const mal = r && !r.error && !m;
+  return (
+    <div style={{ minHeight: "100vh", background: "#f3f6fa", fontFamily: "'Plus Jakarta Sans',Inter,system-ui,sans-serif", color: "#0f1b2d", padding: "28px 18px 40px", boxSizing: "border-box" }}>
+      <style>{G}</style>
+      <div style={{ maxWidth: 400, margin: "0 auto", background: "#fff", borderRadius: 26, overflow: "hidden", textAlign: "center", boxShadow: "0 18px 44px rgba(20,40,63,.13)" }}>
+        <div style={{ height: 6, background: "linear-gradient(100deg,#8f6b3a,#e7cf9f 28%,#b98f55 50%,#f0dcb2 72%,#94703c)" }} />
+        <div style={{ padding: "24px 22px 28px" }}>
+          <img src="/logo-coro-mj-oficial.jpg" alt="Coro Misioneros de Jesús" style={{ height: 104, width: "auto" }} />
+          {m && r.foto && <img src={r.foto} alt={m.nombre} style={{ display: "block", width: 186, height: 248, objectFit: "cover", borderRadius: 18, margin: "18px auto 0" }} />}
+          {m && (
+            <>
+              <div style={{ fontSize: 26, fontWeight: 800, letterSpacing: "-0.02em", marginTop: 16, lineHeight: 1.15 }}>{mjNombreApellido(m.nombre)}</div>
+              <div style={{ fontSize: 16, fontWeight: 700, color: "#94703c", marginTop: 4 }}>{crRol(m)}</div>
+            </>
+          )}
+          <div role="status" style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 9, marginTop: 20, padding: "13px 14px", borderRadius: 14, fontSize: 17, fontWeight: 800, background: mal ? "#fcebea" : "#e8eef7", color: mal ? "#a32a1f" : "#1e3a5f" }}>
+            {(m || mal) && (
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">{m ? <path d="M5 12.5l4.5 4.5L19 7.5" /> : <path d="M6 6l12 12M18 6L6 18" />}</svg>
+            )}
+            {titulo}
+          </div>
+          {texto && <div style={{ fontSize: 14.5, color: "#4b5869", lineHeight: 1.5, marginTop: 12 }}>{texto}</div>}
+          {r && r.error && <button type="button" onClick={pedir} style={{ marginTop: 14, height: 46, padding: "0 22px", border: "none", borderRadius: 13, background: "#1e3a5f", color: "#fff", font: "inherit", fontWeight: 800, cursor: "pointer" }}>Reintentar</button>}
+          {m && <div style={{ fontSize: 12.5, color: "#6b7a90", marginTop: 12 }}>Verificado el {new Date().toLocaleDateString("es-CL", { day: "numeric", month: "long", year: "numeric" })} a las {new Date().toLocaleTimeString("es-CL", { hour: "2-digit", minute: "2-digit", hour12: false })}</div>}
+        </div>
+      </div>
+    </div>
+  );
+}
+function CredencialCoro({ m, ancho = 280, onQr, children }) {
+  const [codigo, setCodigo] = useState(() => crCodigoDe(m.id));
+  useEffect(() => {
+    let vivo = true;
+    crAsegurarCodigo(m.id).then((c) => vivo && setCodigo(c)).catch(() => {});
+    return () => {
+      vivo = false;
+    };
+  }, [m.id]);
   const [n1, ...resto] = mjNombreApellido(m.nombre).split(" ");
   const n2 = resto.join(" ");
   const pie = useRef(null);
@@ -41601,6 +41732,7 @@ function CredencialCoro({ m, ancho = 280, children }) {
         {CRD_ONDAS.map((x, k) => <path key={k} d={x} fill="none" stroke="#b98f55" strokeWidth=".14" opacity=".28" />)}
       </svg>
       <div className="crd-lado"><span>Coro Misioneros de Jesús</span></div>
+      {codigo && (onQr ? <button type="button" className="crd-qr" aria-label="Agrandar el código QR" onClick={() => onQr(codigo)}><CrQr codigo={codigo} /></button> : <div className="crd-qr"><CrQr codigo={codigo} /></div>)}
       <div className="crd-foto">
         {children || (
           <svg viewBox="0 0 60 80" aria-hidden="true"><circle cx="30" cy="33" r="12" fill="#c5ceda" /><path d="M6 80c0-17 10-28 24-28s24 11 24 28z" fill="#c5ceda" /></svg>
@@ -41728,6 +41860,7 @@ function FotoCredencialEditor({ m, anterior, onListo }) {
 function CredencialPantalla({ m, foto, onCerrar }) {
   const medir = () => Math.min(window.innerWidth, window.innerHeight * 0.6);
   const [ancho, setAncho] = useState(medir);
+  const [qr, setQr] = useState("");
   useEffect(() => {
     const f = () => setAncho(medir());
     const k = (e) => e.key === "Escape" && onCerrar();
@@ -41741,9 +41874,15 @@ function CredencialPantalla({ m, foto, onCerrar }) {
   return createPortal(
     <div className="crd-full" role="dialog" aria-modal="true" aria-label="Credencial digital" style={{ "--w": `${ancho}px` }}>
       <style>{CR_CSS}</style>
-      <CredencialCoro m={m} ancho={ancho}>
+      <CredencialCoro m={m} ancho={ancho} onQr={setQr}>
         <img className="fija" src={foto} alt={m.nombre} />
       </CredencialCoro>
+      {qr && (
+        <button type="button" className="crd-qrg" onClick={() => setQr("")}>
+          <CrQr codigo={qr} />
+          <b>Escanea para verificar</b>
+        </button>
+      )}
       <button type="button" className="crd-x" aria-label="Cerrar" onClick={onCerrar}>
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round"><path d="M6 6l12 12M18 6L6 18" /></svg>
       </button>
@@ -41975,7 +42114,7 @@ function criImagen(src) {
   });
 }
 // Dibuja la credencial con las mismas medidas de CredencialCoro (u = ancho / 54)
-function criDibujar(cv, m, foto, logo) {
+function criDibujar(cv, m, foto, logo, codigo) {
   const ppmm = 400 / 25.4;
   cv.width = Math.round((CRI_ANCHO + CRI_SANGRE * 2) * ppmm);
   cv.height = Math.round((CRI_ALTO + CRI_SANGRE * 2) * ppmm);
@@ -42026,17 +42165,25 @@ function criDibujar(cv, m, foto, logo) {
   g.setTransform(1, 0, 0, 1, 0, 0);
   g.drawImage(oc, 0, 0);
   g.restore();
+  // Código QR
+  const { n, d: dq } = crQr(codigo);
+  g.save();
+  g.translate(2.2, 3.6);
+  g.scale(9.6 / n, 9.6 / n);
+  g.fillStyle = "#0f1b2d";
+  g.fill(new Path2D(dq));
+  g.restore();
   // Nombre del coro en vertical y línea dorada
   g.save();
-  g.translate(7, 26.67);
+  g.translate(7, 34.17);
   g.rotate(-Math.PI / 2);
   g.fillStyle = "#1e3a5f";
-  g.font = letra(700, 2.55);
+  g.font = letra(700, 2);
   const tv = "Coro Misioneros de Jesús";
-  escribir(tv, -medir(tv, 0.33) / 2, 0.9, 0.33);
+  escribir(tv, -medir(tv, 0.18) / 2, 0.7, 0.18);
   g.restore();
-  g.fillStyle = oro(0, 4, 0, 49.34, [[0, "#8f6b3a"], [0.45, "#e7cf9f"], [0.7, "#b08a52"], [1, "#8f6b3a"]]);
-  g.fillRect(12.05, 4, 0.35, 45.34);
+  g.fillStyle = oro(0, 17, 0, 49.34, [[0, "#8f6b3a"], [0.45, "#e7cf9f"], [0.7, "#b08a52"], [1, "#8f6b3a"]]);
+  g.fillRect(12.05, 17, 0.35, 32.34);
   // Foto: llega al sangrado por arriba y por la derecha
   const fw = 40 + b;
   const fh = 53.34 + b;
@@ -42097,7 +42244,7 @@ async function criPdf(lista, fotoDe, avance) {
   const cv = document.createElement("canvas");
   for (let k = 0; k < lista.length; k++) {
     avance(k + 1);
-    criDibujar(cv, lista[k], await criImagen(fotoDe(lista[k])), logo);
+    criDibujar(cv, lista[k], await criImagen(fotoDe(lista[k])), logo, await crAsegurarCodigo(lista[k].id));
     const jpg = await new Promise((ok) => cv.toBlob(ok, "image/jpeg", 0.95));
     if (!jpg) throw new Error("No se pudo preparar una credencial");
     const img = await pdf.embedJpg(await jpg.arrayBuffer());
