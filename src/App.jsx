@@ -41478,13 +41478,16 @@ async function mjDarDeBaja(member) {
 // config "credencial_foto_<id>" = { url, en }   (foto 3x4, 900x1200, bucket avatars)
 // ══════════════════════════════════════════════════════════════════════════
 const CR_FOTO = "credencial_foto_";
+const CR_SERVICIO = "Capilla Sagrada Familia, Maipú"; // lugar de servicio que muestra el QR (editable en Credenciales)
 const crPideFoto = (m) => !!m && m.activo !== false && !esVisita(m) && m.cuerda !== "Visita" && !esMusico(m) && !esInvitadoRol(m) && (m.acceso || "aprobado") === "aprobado";
 async function crCargar() {
   const rows = await mjConfigPorPrefijo("credencial_");
   if (!rows) return null;
-  const out = { modo: "no", fotos: {} };
+  const out = { modo: "no", fotos: {}, autoriza: {}, servicio: CR_SERVICIO };
   rows.forEach((x) => {
-    if (x.key === "credencial_config") out.modo = (x.value && x.value.modo) || "no";
+    if (x.key.startsWith("credencial_datos_")) out.autoriza[x.key.slice("credencial_datos_".length)] = !!(x.value && x.value.ok);
+    else if (x.key === "credencial_servicio") out.servicio = (x.value && x.value.lugar) || CR_SERVICIO;
+    else if (x.key === "credencial_config") out.modo = (x.value && x.value.modo) || "no";
     else if (x.key.startsWith(CR_FOTO) && x.value && x.value.url) out.fotos[x.key.slice(CR_FOTO.length)] = x.value;
   });
   return out;
@@ -41537,6 +41540,10 @@ const CR_CSS = `
 .crd-mini{position:relative;width:32px;height:46px;border-radius:6px;overflow:hidden;flex-shrink:0;background:#fff;box-shadow:0 0 0 1px #ddd3bf,0 4px 10px rgba(20,40,63,.14)}
 .crd-mini i{position:absolute;right:0;top:0;width:23px;height:29px;border-bottom-left-radius:5px;background:#dfe5ed center 30%/cover}
 .crd-mini:after{content:"";position:absolute;left:0;right:0;bottom:0;height:3px;background:linear-gradient(100deg,#8f6b3a,#e7cf9f 40%,#94703c)}
+.crd-aut{display:flex;align-items:flex-start;gap:12px;text-align:left;margin-top:14px;padding:13px 14px;border:1px solid #e3e9f2;border-radius:14px;background:#f9fbfd;cursor:pointer}
+.crd-aut input{width:22px;height:22px;flex-shrink:0;margin:1px 0 0;accent-color:#1e3a5f}
+.crd-aut b{display:block;font-size:14px;font-weight:800;color:#0f1b2d}
+.crd-aut small{display:block;font-size:12.5px;line-height:1.4;color:#5b6779;margin-top:3px}
 .crd-btn b{display:block;font-size:15.5px;font-weight:800;letter-spacing:-.01em}
 .crd-btn small{display:block;font-size:12.5px;color:#5b6779;margin-top:1px}
 .crd-btn em{font-style:normal;flex-shrink:0;border-radius:999px;background:#1e3a5f;color:#fff;font-size:13px;font-weight:800;padding:9px 15px}
@@ -41681,6 +41688,16 @@ function VerificarCredencial() {
               <div style={{ fontSize: 26, fontWeight: 800, letterSpacing: "-0.02em", marginTop: 16, lineHeight: 1.15 }}>{mjNombreApellido(m.nombre)}</div>
               <div style={{ fontSize: 16, fontWeight: 700, color: "#94703c", marginTop: 4 }}>{crRol(m)}</div>
             </>
+          )}
+          {m && (
+            <dl style={{ margin: "18px 0 0", textAlign: "left", borderTop: "1px solid #edf1f6" }}>
+              {[["RUT", r.rut], ["Correo", r.correo], ["Presta servicio en", r.servicio]].filter((x) => x[1]).map(([t, v]) => (
+                <div key={t} style={{ display: "flex", justifyContent: "space-between", gap: 14, padding: "11px 2px", borderBottom: "1px solid #edf1f6", fontSize: 14.5 }}>
+                  <dt style={{ color: "#6b7a90", flexShrink: 0 }}>{t}</dt>
+                  <dd style={{ margin: 0, fontWeight: 700, textAlign: "right", overflowWrap: "anywhere" }}>{v}</dd>
+                </div>
+              ))}
+            </dl>
           )}
           <div role="status" style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 9, marginTop: 20, padding: "13px 14px", borderRadius: 14, fontSize: 17, fontWeight: 800, background: mal ? "#fcebea" : "#e8eef7", color: mal ? "#a32a1f" : "#1e3a5f" }}>
             {(m || mal) && (
@@ -42009,6 +42026,7 @@ function FotoCredencialPedido({ user, listo }) {
             <h3>¡Gracias! Tu foto quedó guardada</h3>
             <CredencialCoro m={user} ancho={230}>{actual && <img className="fija" src={actual.url} alt="Tu foto" />}</CredencialCoro>
             <p>Así quedará tu credencial. Puedes cambiar la foto en «Mi Perfil».</p>
+            <CrAutorizar user={user} d={d} setD={setD} />
             <button type="button" className="cr-b pri" onClick={cerrar}>Entrar al portal</button>
           </>
         ) : (
@@ -42023,12 +42041,36 @@ function FotoCredencialPedido({ user, listo }) {
                 setGracias(true);
               }}
             />
+            {actual && <CrAutorizar user={user} d={d} setD={setD} />}
             {!obligatoria && <button type="button" className="cr-b" onClick={cerrar}>{actual ? "Entrar al portal" : "Ahora no"}</button>}
           </>
         )}
       </div>
     </div>,
     document.body
+  );
+}
+// Cada integrante decide si el QR de su credencial muestra su RUT completo y su correo
+function CrAutorizar({ user, d, setD }) {
+  const k = String(user.id);
+  const [guardando, setGuardando] = useState(false);
+  const [err, setErr] = useState(false);
+  const si = !!d.autoriza[k];
+  const cambiar = async () => {
+    setGuardando(true);
+    const ok = await setConfig(`credencial_datos_${k}`, JSON.stringify({ ok: !si, en: new Date().toISOString() }));
+    setErr(!ok);
+    if (ok) setD((x) => ({ ...x, autoriza: { ...x.autoriza, [k]: !si } }));
+    setGuardando(false);
+  };
+  return (
+    <label className="crd-aut">
+      <input type="checkbox" checked={si} disabled={guardando} onChange={cambiar} />
+      <span>
+        <b>Autorizo mostrar mi RUT y mi correo</b>
+        <small>{err ? "No se pudo guardar. Intenta de nuevo." : "Los verá cualquier persona que escanee el QR de mi credencial. Puedo cambiarlo cuando quiera."}</small>
+      </span>
+    </label>
   );
 }
 function FotoCredencialPerfil({ user }) {
@@ -42044,6 +42086,7 @@ function FotoCredencialPerfil({ user }) {
       <div style={{ fontSize: 16, fontWeight: 800, color: "#0f1b2d" }}>Tu credencial del coro</div>
       <div style={{ fontSize: 13, color: "#6b7a90", marginTop: 3 }}>De frente, con buena luz y fondo claro.</div>
       <FotoCredencialEditor m={user} anterior={f} onListo={(v) => setD((x) => ({ ...x, fotos: { ...x.fotos, [String(user.id)]: v } }))} />
+      <CrAutorizar user={user} d={d} setD={setD} />
     </div>
   );
 }
@@ -42372,6 +42415,22 @@ function AdminCredenciales({ members }) {
       <div className="acc-s" style={{ marginBottom: 16 }}>
         {d.modo === "no" ? "A nadie se le pide todavía." : d.modo === "recordar" ? "Les aparece cada vez que entran, pero pueden dejarla para después." : "Nadie puede usar el portal hasta subir su foto."}
       </div>
+      <label className="acc-f" style={{ marginTop: 0, marginBottom: 14 }}>
+        Parroquia o capilla que muestra el QR
+        <input
+          defaultValue={d.servicio}
+          onBlur={async (e) => {
+            const lugar = e.target.value.trim() || CR_SERVICIO;
+            e.target.value = lugar;
+            if (lugar === d.servicio) return;
+            const ok = await setConfig("credencial_servicio", JSON.stringify({ lugar }));
+            if (ok) setD((x) => ({ ...x, servicio: lugar }));
+            setMsg(ok ? { t: `El QR ahora muestra «${lugar}».` } : { t: "No se pudo guardar el lugar. Intenta de nuevo.", error: true });
+          }}
+          onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
+        />
+      </label>
+      <div className="acc-s" style={{ marginBottom: 6 }}>Autorizan mostrar RUT y correo: {lista.filter((m) => d.autoriza[String(m.id)]).length} de {lista.length}</div>
       <button className="cr-b pri" onClick={compartir}>Compartir link para subir la foto</button>
       <button className="cr-b" disabled={!!proc || !con.length} onClick={() => imprenta(con)}>{proc === "pdf" ? `Preparando ${avance}…` : `Descargar PDF para la imprenta (${con.length})`}</button>
       <div className="acc-dos">

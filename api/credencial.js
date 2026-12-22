@@ -1,8 +1,10 @@
 // /api/credencial?c=<código>
 //
 // Verifica una credencial escaneada (QR → https://coromisionerosdejesus.cl/?c=<código>).
-// Público, sin login: solo entrega lo mismo que ya va impreso en la credencial (nombre, cuerda y foto)
-// y únicamente si quien escanea tiene el código. Si ya no es integrante no entrega ningún dato.
+// Público, sin login: entrega lo que va impreso en la credencial (nombre, cuerda y foto), el lugar de
+// servicio y el RUT con los primeros dígitos ocultos (basta para compararlo con el carnet).
+// El RUT completo y el correo solo salen si la propia persona lo autorizó
+// (config "credencial_datos_<id>" = { ok: true, en }). Si ya no es integrante no entrega ningún dato.
 // Códigos: config "credencial_codigo_<idIntegrante>" = { c: "<código>" }
 import { SB_URL, SB_KEY } from "./recordatorio-checkin.js";
 
@@ -24,6 +26,14 @@ async function config(key) {
   return f[0] ? leer(f[0].value) : null;
 }
 
+// "12345678-5" → "12.345.678-5" · oculto → "••.•••.678-5"
+function rutFmt(rut, completo) {
+  const x = String(rut || "").replace(/[^0-9kK]/g, "").toUpperCase();
+  if (x.length < 7) return "";
+  const n = x.slice(0, -1).replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+  return `${completo ? n : n.slice(0, -3).replace(/\d/g, "•") + n.slice(-3)}-${x.slice(-1)}`;
+}
+
 export default async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
   const c = String((req.query && req.query.c) || "").trim().toUpperCase();
@@ -34,7 +44,7 @@ export default async function handler(req, res) {
     const fila = filas.find((x) => x.key.startsWith(pre) && leer(x.value).c === c);
     if (!fila) return res.status(200).json({ ok: true, estado: "desconocida" });
     const id = fila.key.slice(pre.length);
-    const m = (await sb(`integrantes?select=id,nombre,cuerda,cuerda_vocal,cargo,genero,activo,acceso&id=eq.${encodeURIComponent(id)}&limit=1`))[0];
+    const m = (await sb(`integrantes?select=id,nombre,cuerda,cuerda_vocal,cargo,genero,rut,email,activo,acceso&id=eq.${encodeURIComponent(id)}&limit=1`))[0];
     let vigente = !!m && m.activo !== false && (m.acceso || "aprobado") === "aprobado" && !!(m.cuerda || "").trim();
     // Quien contestó «No renuevo» deja de ser integrante el 1 de enero de ese año (salvo que el director lo habilite)
     if (vigente && m.cuerda !== "Admin") {
@@ -43,12 +53,16 @@ export default async function handler(req, res) {
       if (r && r.r === "no" && !d) vigente = false;
     }
     if (!vigente) return res.status(200).json({ ok: true, estado: "no_vigente" });
-    const f = await config(`credencial_foto_${id}`);
+    const [f, aut, serv] = await Promise.all([config(`credencial_foto_${id}`), config(`credencial_datos_${id}`), config("credencial_servicio")]);
+    const completo = !!(aut && aut.ok);
     return res.status(200).json({
       ok: true,
       estado: "vigente",
       integrante: { nombre: m.nombre, cuerda: m.cuerda, cuerda_vocal: m.cuerda_vocal, cargo: m.cargo, genero: m.genero },
       foto: (f && f.url) || "",
+      rut: rutFmt(m.rut, completo),
+      correo: completo ? m.email || "" : "",
+      servicio: (serv && serv.lugar) || "Capilla Sagrada Familia, Maipú",
     });
   } catch (e) {
     return res.status(500).json({ ok: false });
