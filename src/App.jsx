@@ -1260,8 +1260,15 @@ const rolLabel = (r, genero) => {
   return r || "";
 };
 // Detecta usuario Invitado por cargo (no toca la cuerda vocal)
+// El director del coro (Máximo Henríquez) lleva ese título en todo el portal, en vez de "Encargado de Coro | cuerda"
+const esDirectorCoro = (m) => {
+  if (!m || !esCuerdaAdmin(m)) return false;
+  const nom = String(m.nombre || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLowerCase();
+  return /^maximo\b.*\bhenriquez\b/.test(nom);
+};
 const rolFullLabel = (m) => {
   if (!m) return "";
+  if (esDirectorCoro(m)) return "Director Coro";
   if (esVisita(m)) return "";
   const cargo = m.cargo?.trim() || "";
   // Cuerda vocal real: para Admin/Contador usa cuerda_vocal, para el resto usa la cuerda directa
@@ -22592,7 +22599,7 @@ function Integrantes({ members, setSection, setPreParaId, user }) {
                   ? CUERDAS[m.cuerda] || cc
                   : cc;
                 const subtitulo = esRolEspecial
-                  ? rolLabel(m.cuerda, m.genero) // "Encargado de Coro" / "Contadora Coro"
+                  ? esDirectorCoro(m) ? "Director Coro" : rolLabel(m.cuerda, m.genero) // "Encargado de Coro" / "Contadora Coro"
                   : m.cargo?.trim() || ""; // "Redes Sociales" o vacío
                 return (
                   <div
@@ -41543,8 +41550,7 @@ const CRD_ONDAS = Array.from({ length: 9 }, (_, k) => {
 });
 // Lo que dice la credencial bajo el nombre: la cuerda. El director del coro (Máximo Henríquez) lleva su cargo.
 function crRol(m) {
-  const nom = String(m.nombre || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
-  if (esCuerdaAdmin(m) && /^maximo\b.*\bhenriquez\b/.test(nom)) return "Director Coro";
+  if (esDirectorCoro(m)) return "Director Coro";
   return (m.cuerda === "Admin" || esCuerdaContador(m) ? (m.cuerda_vocal || "").trim() : (m.cuerda || "").trim()) || rolFullLabel(m);
 }
 function CredencialCoro({ m, ancho = 280, children }) {
