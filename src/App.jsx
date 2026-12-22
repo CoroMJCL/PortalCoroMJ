@@ -41960,6 +41960,155 @@ function mjDescargarBlob(blob, nombre) {
   a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 60000);
 }
+// ── Credenciales para la imprenta: un PDF con una credencial por página ──
+// Tamaño final 8,5 x 13,5 cm (misma proporción que en pantalla) + 3 mm de sangrado por lado, a 400 ppp.
+const CRI_ANCHO = 85; // mm
+const CRI_ALTO = 135; // mm
+const CRI_SANGRE = 3; // mm
+function criImagen(src) {
+  return new Promise((ok, no) => {
+    const i = new Image();
+    i.crossOrigin = "anonymous";
+    i.onload = () => ok(i);
+    i.onerror = () => no(new Error("No se pudo cargar una imagen"));
+    i.src = src;
+  });
+}
+// Dibuja la credencial con las mismas medidas de CredencialCoro (u = ancho / 54)
+function criDibujar(cv, m, foto, logo) {
+  const ppmm = 400 / 25.4;
+  cv.width = Math.round((CRI_ANCHO + CRI_SANGRE * 2) * ppmm);
+  cv.height = Math.round((CRI_ALTO + CRI_SANGRE * 2) * ppmm);
+  const g = cv.getContext("2d");
+  const u = CRI_ANCHO / 54;
+  const b = CRI_SANGRE / u; // sangrado en unidades de la credencial
+  const alto = CRI_ALTO / u;
+  g.setTransform(u * ppmm, 0, 0, u * ppmm, CRI_SANGRE * ppmm, CRI_SANGRE * ppmm);
+  g.imageSmoothingQuality = "high";
+  const letra = (peso, tam) => `${peso} ${tam}px "Plus Jakarta Sans", Inter, Arial, sans-serif`;
+  const medir = (t, esp) => [...t].reduce((a, c) => a + g.measureText(c).width + esp, 0) - esp;
+  const escribir = (t, x, y, esp) => {
+    let px = x;
+    [...t].forEach((c) => {
+      g.fillText(c, px, y);
+      px += g.measureText(c).width + esp;
+    });
+  };
+  const oro = (x0, y0, x1, y1, pasos) => {
+    const d = g.createLinearGradient(x0, y0, x1, y1);
+    pasos.forEach(([p, c]) => d.addColorStop(p, c));
+    return d;
+  };
+  // Fondo
+  g.fillStyle = oro(0, 0, 0, alto, [[0, "#fbfaf7"], [0.7, "#ffffff"], [1, "#ffffff"]]);
+  g.fillRect(-b, -b, 54 + b * 2, alto + b * 2);
+  // Ondas, desvanecidas alrededor del logo
+  const oc = document.createElement("canvas");
+  oc.width = cv.width;
+  oc.height = cv.height;
+  const o = oc.getContext("2d");
+  o.setTransform(u * ppmm, 0, 0, u * ppmm, CRI_SANGRE * ppmm, CRI_SANGRE * ppmm);
+  o.translate(0, alto - 36);
+  o.strokeStyle = "#b98f55";
+  o.lineWidth = 0.14;
+  o.globalAlpha = 0.34;
+  CRD_ONDAS.forEach((p) => o.stroke(new Path2D(p)));
+  o.globalAlpha = 1;
+  o.globalCompositeOperation = "destination-out";
+  o.translate(0.83 * 54, 0.63 * 36);
+  o.scale(0.34 * 54, 0.48 * 36);
+  const des = o.createRadialGradient(0, 0, 0.62, 0, 0, 1);
+  des.addColorStop(0, "rgba(0,0,0,1)");
+  des.addColorStop(1, "rgba(0,0,0,0)");
+  o.fillStyle = des;
+  o.fillRect(-1, -1, 2, 2);
+  g.save();
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  g.drawImage(oc, 0, 0);
+  g.restore();
+  // Nombre del coro en vertical y línea dorada
+  g.save();
+  g.translate(7, 26.67);
+  g.rotate(-Math.PI / 2);
+  g.fillStyle = "#1e3a5f";
+  g.font = letra(700, 2.55);
+  const tv = "Coro Misioneros de Jesús";
+  escribir(tv, -medir(tv, 0.33) / 2, 0.9, 0.33);
+  g.restore();
+  g.fillStyle = oro(0, 4, 0, 49.34, [[0, "#8f6b3a"], [0.45, "#e7cf9f"], [0.7, "#b08a52"], [1, "#8f6b3a"]]);
+  g.fillRect(12.05, 4, 0.35, 45.34);
+  // Foto: llega al sangrado por arriba y por la derecha
+  const fw = 40 + b;
+  const fh = 53.34 + b;
+  g.save();
+  g.beginPath();
+  g.moveTo(14, -b);
+  g.lineTo(54 + b, -b);
+  g.lineTo(54 + b, 53.34);
+  g.lineTo(21, 53.34);
+  g.arcTo(14, 53.34, 14, 46.34, 7);
+  g.closePath();
+  g.clip();
+  const e = Math.max(fw / foto.naturalWidth, fh / foto.naturalHeight);
+  g.drawImage(foto, 14 + (fw - foto.naturalWidth * e) / 2, -b + (fh - foto.naturalHeight * e) / 2, foto.naturalWidth * e, foto.naturalHeight * e);
+  g.restore();
+  // Nombre: se achica solo si no cabe junto al logo
+  const [n1, ...resto] = mjNombreApellido(m.nombre).split(" ");
+  const n2 = resto.join(" ");
+  const largo = (t) => {
+    g.font = letra(500, t);
+    const a = medir(n1, -0.025 * t);
+    g.font = letra(800, t);
+    return Math.max(a, medir(n2, -0.025 * t));
+  };
+  const tam = Math.min(5.4, (5.4 * 28.5) / largo(5.4));
+  g.font = letra(500, tam);
+  g.fillStyle = "#3b4a60";
+  escribir(n1, 4.6, 57.6 + tam * 0.948, -0.025 * tam);
+  g.font = letra(800, tam);
+  g.fillStyle = "#14233a";
+  escribir(n2, 4.6, 57.6 + tam * 2.028, -0.025 * tam);
+  // Cuerda o cargo
+  const rol = crRol(m);
+  g.font = letra(700, 3.1);
+  const tr = Math.min(3.1, (3.1 * 28.5) / medir(rol, 0));
+  g.font = letra(700, tr);
+  g.fillStyle = "#94703c";
+  escribir(rol, 4.6, 57.6 + tam * 2.16 + 2.6 + 3.1, 0);
+  // Logo y filo dorado
+  const lw = (17.5 * logo.naturalWidth) / logo.naturalHeight;
+  g.save();
+  g.globalCompositeOperation = "multiply";
+  g.drawImage(logo, 54 - 3.6 - lw, alto - 5 - 17.5, lw, 17.5);
+  g.restore();
+  g.fillStyle = oro(0, 0, 54, 0, [[0, "#8f6b3a"], [0.28, "#e7cf9f"], [0.5, "#b98f55"], [0.72, "#f0dcb2"], [1, "#94703c"]]);
+  g.fillRect(-b, alto - 1.3, 54 + b * 2, 1.3 + b);
+}
+async function criPdf(lista, fotoDe, avance) {
+  if (document.fonts && document.fonts.load) {
+    await Promise.all([500, 700, 800].map((p) => document.fonts.load(`${p} 40px "Plus Jakarta Sans"`, "Aáéíóúñ"))).catch(() => {});
+  }
+  const logo = await criImagen("/logo-coro-mj-oficial.jpg");
+  const pdf = await PDFDocument.create();
+  pdf.setTitle("Credenciales Coro Misioneros de Jesús");
+  const pt = 72 / 25.4;
+  const W = (CRI_ANCHO + CRI_SANGRE * 2) * pt;
+  const H = (CRI_ALTO + CRI_SANGRE * 2) * pt;
+  const cv = document.createElement("canvas");
+  for (let k = 0; k < lista.length; k++) {
+    avance(k + 1);
+    criDibujar(cv, lista[k], await criImagen(fotoDe(lista[k])), logo);
+    const jpg = await new Promise((ok) => cv.toBlob(ok, "image/jpeg", 0.95));
+    if (!jpg) throw new Error("No se pudo preparar una credencial");
+    const img = await pdf.embedJpg(await jpg.arrayBuffer());
+    const pag = pdf.addPage([W, H]);
+    pag.drawImage(img, { x: 0, y: 0, width: W, height: H });
+    pag.setBleedBox(0, 0, W, H);
+    pag.setTrimBox(CRI_SANGRE * pt, CRI_SANGRE * pt, CRI_ANCHO * pt, CRI_ALTO * pt);
+  }
+  cv.width = cv.height = 1; // libera memoria en el teléfono
+  return new Blob([await pdf.save()], { type: "application/pdf" });
+}
 function AdminCredenciales({ members }) {
   useIngresosMJ();
   const [d, setD] = useState(undefined);
@@ -41967,6 +42116,7 @@ function AdminCredenciales({ members }) {
   const [sel, setSel] = useState(null);
   const [proc, setProc] = useState("");
   const [msg, setMsg] = useState(null);
+  const [avance, setAvance] = useState(0);
   const cargar = useCallback(() => crCargar().then((x) => setD(x)), []);
   useEffect(() => {
     cargar();
@@ -42036,6 +42186,19 @@ function AdminCredenciales({ members }) {
     }
     setProc("");
   };
+  const imprenta = async (gente) => {
+    setProc("pdf");
+    setMsg(null);
+    try {
+      const pdf = await criPdf(gente, (m) => foto(m).url, setAvance);
+      const uno = gente.length === 1 ? ` - ${limpio(mjNombreApellido(gente[0].nombre))}` : "";
+      mjDescargarBlob(pdf, `Credenciales Coro MJ para imprenta${uno}.pdf`);
+      setMsg({ t: gente.length === 1 ? "PDF listo con 1 credencial." : `PDF listo con ${gente.length} credenciales.` });
+    } catch (e) {
+      setMsg({ t: "No se pudo crear el PDF. Revisa tu conexión e intenta de nuevo.", error: true });
+    }
+    setProc("");
+  };
   const pedirOtra = async (m) => {
     if (!window.confirm(`¿Borrar la foto de ${m.nombre}? Tendrá que subir otra.`)) return;
     setProc("borrar");
@@ -42063,8 +42226,9 @@ function AdminCredenciales({ members }) {
         {d.modo === "no" ? "A nadie se le pide todavía." : d.modo === "recordar" ? "Les aparece cada vez que entran, pero pueden dejarla para después." : "Nadie puede usar el portal hasta subir su foto."}
       </div>
       <button className="cr-b pri" onClick={compartir}>Compartir link para subir la foto</button>
+      <button className="cr-b" disabled={!!proc || !con.length} onClick={() => imprenta(con)}>{proc === "pdf" ? `Preparando ${avance}…` : `Descargar PDF para la imprenta (${con.length})`}</button>
       <div className="acc-dos">
-        <button className="cr-b" disabled={!!proc || !con.length} onClick={descargar}>{proc === "zip" ? "Preparando…" : `Descargar fotos (${con.length})`}</button>
+        <button className="cr-b" disabled={!!proc || !con.length} onClick={descargar}>{proc === "zip" ? "Preparando…" : `Solo las fotos (${con.length})`}</button>
         <button className="cr-b" disabled={!!proc || !sinActivos.length} onClick={recordar}>{proc === "push" ? "Enviando…" : `Recordar a quienes faltan (${sinActivos.length})`}</button>
       </div>
       <div className="acc-chips" style={{ marginTop: 18 }}>
@@ -42096,6 +42260,7 @@ function AdminCredenciales({ members }) {
                   setSel(null);
                 }}
               />
+              {foto(elegido) && <button type="button" className="cr-b" disabled={!!proc} onClick={() => imprenta([elegido])}>{proc === "pdf" ? "Preparando…" : "Descargar esta credencial (PDF)"}</button>}
               {foto(elegido) && <button type="button" className="cr-b" disabled={!!proc} onClick={() => pedirOtra(elegido)}>Borrar y pedir otra</button>}
               <button type="button" className="cr-b" disabled={!!proc} onClick={() => setSel(null)}>Cerrar</button>
             </div>
