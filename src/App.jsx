@@ -22506,7 +22506,7 @@ function Integrantes({ members, setSection, setPreParaId, user }) {
               marginBottom: 10,
             }}
           >
-            ⚙ Encargados del Coro
+            ⚙ Dirección del Coro
           </div>
           <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
             {encargados.map((m) => {
@@ -54662,8 +54662,8 @@ function rsPlazoVencido(anio) {
 const RS_CLAUSULAS = [
   { n: "I", t: "Asistencia", x: "Participaré de manera constante en las celebraciones y ensayos del coro, con un mínimo de dos misas al mes. Sé que mi asistencia se evaluará al término del año." },
   { n: "II", t: "Compromiso", x: "Me prepararé con dedicación para cada celebración. Estudiaré los cantos y el material entregado, porque servir dignamente a la asamblea depende también de mi preparación." },
-  { n: "III", t: "Responsabilidad", x: "Informaré personalmente y con la debida anticipación al Encargado del Coro cualquier ausencia o impedimento, y responderé oportunamente a cada convocatoria." },
-  { n: "IV", t: "Respeto", x: "Trataré con respeto y caridad fraterna a mis compañeros, al Encargado del Coro y a las comunidades que nos reciben. Cuidaré la puntualidad y el recogimiento propios de la liturgia." },
+  { n: "III", t: "Responsabilidad", x: "Informaré personalmente y con la debida anticipación al Director del Coro cualquier ausencia o impedimento, y responderé oportunamente a cada convocatoria." },
+  { n: "IV", t: "Respeto", x: "Trataré con respeto y caridad fraterna a mis compañeros, al Director del Coro y a las comunidades que nos reciben. Cuidaré la puntualidad y el recogimiento propios de la liturgia." },
   { n: "V", t: "Disponibilidad al llamado", x: "Como miembro de un coro misionero, tendré disposición para servir en las comunidades, celebraciones y vigilias a las que el coro sea convocado." },
 ];
 // Año al que corresponde firmar hoy: en noviembre y diciembre ya es el año siguiente
