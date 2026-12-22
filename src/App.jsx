@@ -41541,11 +41541,17 @@ const CRD_ONDAS = Array.from({ length: 9 }, (_, k) => {
   const a = 5.5 - k * 0.45;
   return `M-2 ${y + 6}C8 ${y + 6 - a * 2} 16 ${y + 6 + a * 2} 27 ${y + 3}S46 ${y - a * 2} 56 ${y}`;
 });
+// Lo que dice la credencial bajo el nombre: la cuerda. El director del coro (Máximo Henríquez) lleva su cargo.
+function crRol(m) {
+  const nom = String(m.nombre || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  if (esCuerdaAdmin(m) && /^maximo\b.*\bhenriquez\b/.test(nom)) return "Director Coro";
+  return (m.cuerda === "Admin" || esCuerdaContador(m) ? (m.cuerda_vocal || "").trim() : (m.cuerda || "").trim()) || rolFullLabel(m);
+}
 function CredencialCoro({ m, ancho = 280, children }) {
   const [n1, ...resto] = mjNombreApellido(m.nombre).split(" ");
   const n2 = resto.join(" ");
   const tam = Math.min(5.9, 53 / Math.max(n1.length, n2.length, 1)); // que la palabra más larga quepa junto al logo
-  const rol = (m.cuerda === "Admin" || esCuerdaContador(m) ? (m.cuerda_vocal || "").trim() : (m.cuerda || "").trim()) || rolFullLabel(m);
+  const rol = crRol(m);
   return (
     <div className="crd" style={{ "--mm": `${ancho / 54}px` }}>
       <svg className="crd-ondas" viewBox="0 0 54 36" preserveAspectRatio="none" aria-hidden="true">
@@ -41877,7 +41883,7 @@ function AdminCredenciales({ members }) {
         while (usados.has(n)) n += " 2";
         usados.add(n);
         archivos.push({ nombre: `${n}.jpg`, datos: new Uint8Array(await r.arrayBuffer()) });
-        filas.push([m.nombre, rolFullLabel(m) || m.cuerda, `${n}.jpg`].map((x) => String(x || "").replace(/;/g, ",")).join(";"));
+        filas.push([m.nombre, crRol(m), `${n}.jpg`].map((x) => String(x || "").replace(/;/g, ",")).join(";"));
       }
       archivos.push({ nombre: "Lista de credenciales.csv", datos: new TextEncoder().encode("\uFEFF" + filas.join("\r\n")) });
       mjDescargarBlob(mjZip(archivos), "Credenciales Coro MJ.zip");
