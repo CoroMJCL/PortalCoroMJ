@@ -19429,6 +19429,7 @@ function Dashboard({
               <CumpleanosCompacto members={members} setSection={setSection} />
             </div>
           </div>
+          <CredencialInicio user={user} />
           <BannerWidget isAdmin={isAdmin} />
           {esCuerdaAdmin(user) && pendientes && pendientes.length > 0 && (
             <div
@@ -41515,9 +41516,29 @@ async function crSubir(mid, blob, anterior) {
     throw new Error("No se pudo guardar la foto");
   }
   if (anterior) crBorrarArchivo(anterior.url);
+  window.dispatchEvent(new CustomEvent("mj-credencial-cambio", { detail: { mid: String(mid), foto: v } }));
   return v;
 }
 const CR_CSS = `
+.crd-full{position:fixed;inset:0;z-index:9800;background:#e9ebef;display:flex;justify-content:center;animation:crdIn .28s ease}
+@keyframes crdIn{from{opacity:0;transform:scale(.97)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){.crd-full{animation:none}}
+.crd-full .crd{width:var(--w);height:100%;margin:0;border-radius:0;box-shadow:none;flex-shrink:0}
+.crd-full .crd-foto,.crd-full .crd-lado{height:calc(100% - var(--mm)*40)}
+.crd-full .crd-foto img.fija{object-position:50% 35%}
+.crd-full .crd-pie{top:auto;bottom:calc(var(--mm)*5);width:calc(var(--mm)*36);display:flex;flex-direction:column;justify-content:center;height:calc(var(--mm)*31)}
+.crd-full .crd-n1,.crd-full .crd-n2{font-size:1.06em}
+.crd-full .crd-c{font-size:calc(var(--mm)*3.7)}
+.crd-full .crd-ondas{height:calc(var(--mm)*40)}
+.crd-full .crd-logo{height:calc(var(--mm)*21);bottom:calc(var(--mm)*6.5)}
+.crd-x{position:absolute;top:calc(env(safe-area-inset-top) + 12px);right:12px;width:46px;height:46px;border:none;border-radius:50%;background:rgba(15,27,45,.55);color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;z-index:2}
+.crd-btn{width:100%;box-sizing:border-box;display:flex;align-items:center;gap:13px;border:1px solid #e4dccb;border-radius:18px;background:linear-gradient(100deg,#fff 55%,#fbf6ea);padding:11px 14px;margin-bottom:14px;font:inherit;font-family:var(--font-sans);text-align:left;cursor:pointer;color:#0f1b2d;box-shadow:0 4px 14px rgba(20,40,63,.05)}
+.crd-mini{position:relative;width:32px;height:46px;border-radius:6px;overflow:hidden;flex-shrink:0;background:#fff;box-shadow:0 0 0 1px #ddd3bf,0 4px 10px rgba(20,40,63,.14)}
+.crd-mini i{position:absolute;right:0;top:0;width:23px;height:29px;border-bottom-left-radius:5px;background:#dfe5ed center 30%/cover}
+.crd-mini:after{content:"";position:absolute;left:0;right:0;bottom:0;height:3px;background:linear-gradient(100deg,#8f6b3a,#e7cf9f 40%,#94703c)}
+.crd-btn b{display:block;font-size:15.5px;font-weight:800;letter-spacing:-.01em}
+.crd-btn small{display:block;font-size:12.5px;color:#5b6779;margin-top:1px}
+.crd-btn em{font-style:normal;flex-shrink:0;border-radius:999px;background:#1e3a5f;color:#fff;font-size:13px;font-weight:800;padding:9px 15px}
 .crd{position:relative;width:calc(var(--mm)*54);height:calc(var(--mm)*86);box-sizing:border-box;margin:14px auto 0;background:linear-gradient(180deg,#fbfaf7 0%,#fff 70%);border-radius:calc(var(--mm)*3.2);overflow:hidden;box-shadow:0 0 0 1px #e4dfd4,0 2px 4px rgba(30,40,60,.08),0 18px 40px rgba(20,40,63,.2);font-family:var(--font-sans);text-align:left;color:#14233a}
 .crd-ondas{position:absolute;left:0;right:0;bottom:0;width:100%;height:calc(var(--mm)*36);pointer-events:none;-webkit-mask-image:radial-gradient(ellipse 34% 48% at 83% 63%,transparent 62%,#000 100%);mask-image:radial-gradient(ellipse 34% 48% at 83% 63%,transparent 62%,#000 100%)}
 .crd-lado{position:absolute;left:0;top:0;width:calc(var(--mm)*14);height:calc(var(--mm)*53.34);display:flex;align-items:center;justify-content:center}
@@ -41686,6 +41707,99 @@ function FotoCredencialEditor({ m, anterior, onListo }) {
     </div>
   );
 }
+// ── Credencial digital: botón en el inicio que la abre a pantalla completa ──
+// La foto queda guardada en el teléfono para poder mostrarla aunque no haya señal (capilla).
+function CredencialPantalla({ m, foto, onCerrar }) {
+  const medir = () => Math.min(window.innerWidth, window.innerHeight * 0.6);
+  const [ancho, setAncho] = useState(medir);
+  useEffect(() => {
+    const f = () => setAncho(medir());
+    const k = (e) => e.key === "Escape" && onCerrar();
+    window.addEventListener("resize", f);
+    window.addEventListener("keydown", k);
+    return () => {
+      window.removeEventListener("resize", f);
+      window.removeEventListener("keydown", k);
+    };
+  }, []);
+  return createPortal(
+    <div className="crd-full" role="dialog" aria-modal="true" aria-label="Credencial digital" style={{ "--w": `${ancho}px` }}>
+      <style>{CR_CSS}</style>
+      <CredencialCoro m={m} ancho={ancho}>
+        <img className="fija" src={foto} alt={m.nombre} />
+      </CredencialCoro>
+      <button type="button" className="crd-x" aria-label="Cerrar" onClick={onCerrar}>
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round"><path d="M6 6l12 12M18 6L6 18" /></svg>
+      </button>
+    </div>,
+    document.body
+  );
+}
+function CredencialInicio({ user }) {
+  const aplica = !!(user && user.id) && crPideFoto(user);
+  const lk = aplica ? `mj_credencial_${user.id}` : "";
+  const [foto, setFoto] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem(lk) || "null"); // { url, data }
+    } catch (e) {
+      return null;
+    }
+  });
+  const [abierta, setAbierta] = useState(false);
+  const guardar = useCallback(
+    async (f) => {
+      if (!f || !f.url) {
+        setFoto(null);
+        try {
+          localStorage.removeItem(lk);
+        } catch (e) {}
+        return;
+      }
+      let previa = null;
+      try {
+        previa = JSON.parse(localStorage.getItem(lk) || "null");
+      } catch (e) {}
+      if (previa && previa.url === f.url && previa.data) return setFoto(previa);
+      setFoto({ url: f.url });
+      try {
+        const b = await (await fetch(f.url)).blob();
+        const data = await new Promise((ok, no) => {
+          const rd = new FileReader();
+          rd.onload = () => ok(rd.result);
+          rd.onerror = no;
+          rd.readAsDataURL(b);
+        });
+        if (!String(data).startsWith("data:image")) return;
+        setFoto({ url: f.url, data });
+        localStorage.setItem(lk, JSON.stringify({ url: f.url, data }));
+      } catch (e) {}
+    },
+    [lk]
+  );
+  useEffect(() => {
+    if (!aplica) return;
+    crCargar().then((d) => d && guardar(d.fotos[String(user.id)])).catch(() => {}); // sin señal: queda la guardada
+    const h = (e) => e.detail && e.detail.mid === String(user.id) && guardar(e.detail.foto);
+    window.addEventListener("mj-credencial-cambio", h);
+    return () => window.removeEventListener("mj-credencial-cambio", h);
+  }, [aplica, lk, guardar]);
+  if (!aplica) return null;
+  const src = foto && (foto.data || foto.url);
+  return (
+    <>
+      <style>{CR_CSS}</style>
+      <button type="button" className="crd-btn" onClick={() => (src ? setAbierta(true) : window.dispatchEvent(new Event("mj-subir-foto-credencial")))}>
+        <span className="crd-mini"><i style={src ? { backgroundImage: `url("${src}")` } : null} /></span>
+        <span style={{ flex: 1, minWidth: 0 }}>
+          <b>Mi credencial</b>
+          <small>{src ? "Muéstrala en pantalla completa" : "Sube tu foto para activarla"}</small>
+        </span>
+        <em>{src ? "Mostrar" : "Subir foto"}</em>
+      </button>
+      {abierta && src && <CredencialPantalla m={user} foto={src} onCerrar={() => setAbierta(false)} />}
+    </>
+  );
+}
 // Se le muestra a cada integrante al entrar, solo si el admin activó el pedido y aún no sube su foto
 function FotoCredencialPedido({ user, listo }) {
   useIngresosMJ();
@@ -41703,6 +41817,14 @@ function FotoCredencialPedido({ user, listo }) {
   useEffect(() => {
     if (aplica) crCargar().then(setD);
   }, [aplica, user && user.id]);
+  useEffect(() => {
+    const f = () => {
+      setPorLink(true);
+      crCargar().then((x) => x && setD(x));
+    };
+    window.addEventListener("mj-subir-foto-credencial", f);
+    return () => window.removeEventListener("mj-subir-foto-credencial", f);
+  }, []);
   if (!aplica || !listo || !d || !_mjPausas || (mjEnPausa(user.id) && !porLink)) return null;
   const actual = d.fotos[String(user.id)];
   const falta = d.modo !== "no" && !actual;
@@ -41902,7 +42024,10 @@ function AdminCredenciales({ members }) {
     if (!window.confirm(`¿Borrar la foto de ${m.nombre}? Tendrá que subir otra.`)) return;
     setProc("borrar");
     const f = foto(m);
-    if (await setConfig(`${CR_FOTO}${m.id}`, JSON.stringify({}))) await crBorrarArchivo(f.url);
+    if (await setConfig(`${CR_FOTO}${m.id}`, JSON.stringify({}))) {
+      await crBorrarArchivo(f.url);
+      window.dispatchEvent(new CustomEvent("mj-credencial-cambio", { detail: { mid: String(m.id), foto: null } }));
+    }
     else setMsg({ t: "No se pudo borrar la foto. Intenta de nuevo.", error: true });
     await cargar();
     setProc("");
