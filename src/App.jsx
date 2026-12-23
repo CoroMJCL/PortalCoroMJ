@@ -41577,6 +41577,7 @@ const CR_CSS = `
 .crd-btn{width:100%;box-sizing:border-box;display:flex;align-items:center;gap:13px;border:1px solid #e4dccb;border-radius:18px;background:linear-gradient(100deg,#fff 55%,#fbf6ea);padding:11px 14px;margin-bottom:14px;font:inherit;font-family:var(--font-sans);text-align:left;cursor:pointer;color:#0f1b2d;box-shadow:0 4px 14px rgba(20,40,63,.05)}
 .crd-mini{position:relative;width:32px;height:46px;border-radius:6px;overflow:hidden;flex-shrink:0;background:#fff;box-shadow:0 0 0 1px #ddd3bf,0 4px 10px rgba(20,40,63,.14)}
 .crd-mini i{position:absolute;right:0;top:0;width:23px;height:29px;border-bottom-left-radius:5px;background:#dfe5ed center 30%/cover}
+.crd-mini:before{content:"";position:absolute;left:0;right:0;top:0;height:3px;z-index:1;background:linear-gradient(100deg,#8f6b3a,#e7cf9f 40%,#94703c)}
 .crd-mini:after{content:"";position:absolute;left:0;right:0;bottom:0;height:3px;background:linear-gradient(100deg,#8f6b3a,#e7cf9f 40%,#94703c)}
 .crd-aut{display:flex;align-items:flex-start;gap:12px;text-align:left;margin-top:14px;padding:13px 14px;border:1px solid #e3e9f2;border-radius:14px;background:#f9fbfd;cursor:pointer}
 .crd-aut input{width:22px;height:22px;flex-shrink:0;margin:1px 0 0;accent-color:#1e3a5f}
@@ -41604,7 +41605,8 @@ button.crd-qr{cursor:pointer}
 .crd-n2{font-weight:800}
 .crd-c{display:block;margin-top:calc(var(--mm)*2.6);font-size:calc(var(--mm)*3.1);font-weight:700;line-height:1.2;color:#94703c}
 .crd-logo{position:absolute;right:calc(var(--mm)*3.6);bottom:calc(var(--mm)*5);height:calc(var(--mm)*17.5);width:auto;display:block;mix-blend-mode:multiply}
-.crd-filo{position:absolute;left:0;right:0;bottom:0;height:calc(var(--mm)*1.3);background:linear-gradient(100deg,#8f6b3a,#e7cf9f 28%,#b98f55 50%,#f0dcb2 72%,#94703c)}
+.crd-filo{position:absolute;left:0;right:0;bottom:0;height:calc(var(--mm)*1.3);background:linear-gradient(100deg,#8f6b3a,#e7cf9f 28%,#b98f55 50%,#f0dcb2 72%,#94703c);pointer-events:none}
+.crd-filo.sup{top:0;bottom:auto}
 .cr-marco{position:absolute;inset:0;overflow:hidden;background:#dfe5ee;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
 .cr-marco img{position:absolute;max-width:none;pointer-events:none}
 .cr-guia{position:absolute;left:50%;top:13%;width:56%;height:56%;transform:translateX(-50%);border:2px dashed rgba(255,255,255,.9);border-radius:50%;pointer-events:none;box-shadow:0 0 0 1px rgba(15,39,68,.25)}
@@ -41811,6 +41813,7 @@ function CredencialCoro({ m, ancho = 280, onQr, children }) {
         <span className="crd-c">{rol}</span>
       </div>
       <img className="crd-logo" src="/logo-coro-mj-oficial.jpg" alt="Coro Misioneros de Jesús" />
+      <div className="crd-filo sup" />
       <div className="crd-filo" />
     </div>
   );
@@ -42324,7 +42327,7 @@ function criDibujar(cv, m, foto, logo, codigo) {
   g.font = letra(700, tr);
   g.fillStyle = "#94703c";
   escribir(rol, 4.6, 57.6 + tam * 2.16 + 2.6 + 3.1, 0);
-  // Logo y filo dorado
+  // Logo y filos dorados (arriba y abajo)
   const lw = (17.5 * logo.naturalWidth) / logo.naturalHeight;
   g.save();
   g.globalCompositeOperation = "multiply";
@@ -42332,6 +42335,7 @@ function criDibujar(cv, m, foto, logo, codigo) {
   g.restore();
   g.fillStyle = oro(0, 0, 54, 0, [[0, "#8f6b3a"], [0.28, "#e7cf9f"], [0.5, "#b98f55"], [0.72, "#f0dcb2"], [1, "#94703c"]]);
   g.fillRect(-b, alto - 1.3, 54 + b * 2, 1.3 + b);
+  g.fillRect(-b, -b, 54 + b * 2, 1.3 + b);
 }
 async function criPdf(lista, fotoDe, avance) {
   if (document.fonts && document.fonts.load) {
