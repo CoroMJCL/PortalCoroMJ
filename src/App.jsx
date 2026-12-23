@@ -18022,29 +18022,142 @@ function EstadoVersiones() {
   }, [cargar]);
   if (!d) return null;
   const avisar = async () => {
-    setEnv("Enviando…");
+    setEnv("Enviando aviso…");
     const r = await sendPushToUsers(d.uids, "Actualización disponible", "Cierra y vuelve a abrir el portal para tener la última versión.", "/");
     setEnv(r && r.ok ? `Aviso enviado a ${r.recipients} dispositivo(s)` : "No se pudo enviar el aviso");
   };
   const alDia = d.total > 0 && d.faltan === 0;
+  const listos = d.total - d.faltan;
+  const nombres = d.nombres.map(mjNombreApellido);
+  const detalle = env || (d.faltan > 0 ? `Faltan ${nombres.slice(0, 2).join(", ")}${nombres.length > 2 ? ` y ${nombres.length - 2} más` : ""}` : "");
   return (
-    <div style={{ marginTop: 7, display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8, fontSize: 12, color: "#0f2744" }}>
-      <span style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "4px 10px", borderRadius: 999, background: alDia ? "#ecf8f0" : "#f3f6fb", border: `1px solid ${alDia ? "#bfe3cc" : "#e3e9f2"}`, fontWeight: 700 }}>
-        <span style={{ width: 7, height: 7, borderRadius: "50%", background: d.total === 0 ? "#cbd5e1" : alDia ? "#22a35a" : "#d9a21b" }} />
-        {d.total === 0 ? "Aún sin datos de versión" : alDia ? `Todos al día · ${d.total} dispositivos` : `${d.total - d.faltan} de ${d.total} dispositivos al día`}
-      </span>
+    <div className="bv-fila">
+      <BvIcono d="M8.5 3h7A1.5 1.5 0 0 1 17 4.5v15a1.5 1.5 0 0 1-1.5 1.5h-7A1.5 1.5 0 0 1 7 19.5v-15A1.5 1.5 0 0 1 8.5 3zM11 18h2" />
+      <div className="bv-tx">
+        <small>Dispositivos</small>
+        <b>{d.total === 0 ? "Aún sin datos de versión" : alDia ? `Todos al día (${d.total})` : `${listos} de ${d.total} al día`}</b>
+        {d.total > 0 && !alDia && (
+          <i className="bv-barra">
+            <i style={{ width: `${(listos / d.total) * 100}%` }} />
+          </i>
+        )}
+        {detalle && <span>{detalle}</span>}
+      </div>
       {d.faltan > 0 && (
-        <>
-          <span style={{ color: "#6b7a90" }}>
-            Faltan: {d.nombres.slice(0, 3).join(", ")}
-            {d.nombres.length > 3 ? ` y ${d.nombres.length - 3} más` : ""}
-          </span>
-          <button type="button" onClick={avisar} style={{ border: "none", borderRadius: 999, padding: "5px 12px", background: "linear-gradient(135deg,#1e3a5f,#2a5a9c)", color: "#fff", fontSize: 11.5, fontWeight: 800, cursor: "pointer", fontFamily: "inherit" }}>
-            Avisar a los que faltan
-          </button>
-        </>
+        <button type="button" className="bv-btn" onClick={avisar} disabled={env === "Enviando aviso…"} aria-label="Avisar a los que faltan">
+          Avisar
+        </button>
       )}
-      {env && <span style={{ color: "#6b7a90" }}>{env}</span>}
+    </div>
+  );
+}
+
+// ── Tarjeta de bienvenida del inicio: identidad arriba y filas ordenadas abajo ──
+const BV_CSS = `
+.bv{margin-bottom:14px;border-radius:24px;background:#fff;border:1px solid #e6ebf3;box-shadow:0 1px 2px rgba(15,39,68,.04),0 14px 36px rgba(15,39,68,.07);font-family:var(--font-sans);color:#0f2744;overflow:hidden}
+.bv-top{display:flex;align-items:center;gap:16px;padding:20px 20px 18px}
+.bv-av{position:relative;width:76px;height:76px;flex-shrink:0}
+.bv-av svg{position:absolute;inset:0;transform:rotate(-90deg)}
+.bv-av div{position:absolute;inset:7px;border-radius:50%;overflow:hidden;display:flex;align-items:center;justify-content:center;color:#fff;font-size:21px;font-weight:700}
+.bv-av img{width:100%;height:100%;object-fit:cover;display:block}
+.bv-av img.cred{object-position:50% 14%}
+.bv-id{min-width:0;flex:1}
+.bv-hola{font-size:12.5px;font-weight:600;color:#6b7a90}
+.bv-nom{font-size:27px;font-weight:800;letter-spacing:-.03em;line-height:1.12;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bv-meta{display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px;margin-top:7px;font-size:12.5px;font-weight:600;color:#4b5a70}
+.bv-rol{font-size:12px;font-weight:700;color:#1e3a5f;background:#eef2f8;border-radius:999px;padding:3px 11px}
+.bv-est{color:#c9a227;margin-left:4px}
+.bv-filas{display:grid;grid-template-columns:minmax(0,1fr);padding:0 20px 6px}
+.bv-fila{display:flex;align-items:center;gap:13px;min-width:0;min-height:64px;box-sizing:border-box;padding:11px 0;border:none;border-top:1px solid #edf1f7;background:none;font:inherit;color:inherit;text-align:left;width:100%}
+button.bv-fila{cursor:pointer}
+.bv-ico{width:38px;height:38px;border-radius:12px;flex-shrink:0;display:flex;align-items:center;justify-content:center;background:#f3f6fa;color:#1e3a5f;overflow:hidden;font-size:15px;font-weight:800}
+.bv-ico.oro{background:#fbf5e6;color:#a9780a}
+.bv-ico img{width:100%;height:100%;object-fit:cover;display:block}
+.bv-tx{flex:1;min-width:0}
+.bv-tx small{display:block;font-size:12px;font-weight:600;color:#6b7a90;line-height:1.3}
+.bv-tx b{display:block;font-size:14.5px;font-weight:700;letter-spacing:-.01em;line-height:1.3;margin-top:1px}
+.bv-tx span{display:block;font-size:12px;color:#6b7a90;line-height:1.35;margin-top:3px}
+.bv-tx span.mal{color:#b91c1c}
+.bv-barra{display:block;height:4px;border-radius:4px;background:#e8edf4;margin:6px 0 5px;overflow:hidden;max-width:260px}
+.bv-barra i{display:block;height:100%;border-radius:4px;background:#1e3a5f;transition:width .4s}
+.bv-lado{font-size:12.5px;font-weight:700;color:#4b5a70;white-space:nowrap;flex-shrink:0}
+.bv-lado.oro{color:#a9780a}
+.bv-btn{border:none;min-width:96px;border-radius:999px;min-height:38px;padding:0 17px;background:#1e3a5f;color:#fff;font:inherit;font-size:13px;font-weight:700;cursor:pointer;flex-shrink:0}
+.bv-btn:disabled{opacity:.55;cursor:default}
+.bv-btn.sua{background:#fff;color:#1e3a5f;box-shadow:inset 0 0 0 1.5px #cfd9e6}
+.bv button:focus-visible{outline:2px solid #1e3a5f;outline-offset:2px}
+@media(min-width:760px){.bv-top{padding:22px 26px 20px}.bv-filas{grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:36px;padding:0 26px 8px}}
+@media(prefers-reduced-motion:reduce){.bv *{transition:none!important}}
+`;
+function BvIcono({ d, oro }) {
+  return (
+    <span className={"bv-ico" + (oro ? " oro" : "")} aria-hidden="true">
+      <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d={d} /></svg>
+    </span>
+  );
+}
+// Foto de la credencial del integrante (la guardada en el teléfono sirve sin señal); si no tiene, su foto de perfil
+function useFotoCredencial(user) {
+  const id = user && user.id ? String(user.id) : "";
+  const [foto, setFoto] = useState("");
+  useEffect(() => {
+    if (!id) return;
+    let vivo = true;
+    setFoto("");
+    try {
+      const g = JSON.parse(localStorage.getItem(`mj_credencial_${id}`) || "null");
+      if (g) setFoto(g.data || g.url || "");
+    } catch (e) {}
+    crCargar().then((d) => vivo && d && d.fotos[id] && setFoto(d.fotos[id].url)).catch(() => {});
+    const h = (e) => e.detail && e.detail.mid === id && setFoto((e.detail.foto && e.detail.foto.url) || "");
+    window.addEventListener("mj-credencial-cambio", h);
+    return () => {
+      vivo = false;
+      window.removeEventListener("mj-credencial-cambio", h);
+    };
+  }, [id]);
+  return foto;
+}
+function TarjetaBienvenida({ user, members, setSection, pct, especial, estrella, santoral, color }) {
+  const fotoCred = useFotoCredencial(user);
+  const [rota, setRota] = useState(""); // foto que no cargó: se usa la siguiente
+  const foto = [fotoCred, user?.foto_url].find((x) => x && x !== rota) || "";
+  return (
+    <div className="bv">
+      <style>{BV_CSS}</style>
+      <div className="bv-top">
+        <div className="bv-av">
+          <svg width="76" height="76" viewBox="0 0 64 64" aria-hidden="true">
+            <circle cx="32" cy="32" r="30" fill="none" stroke="#e8edf4" strokeWidth="2.5" />
+            {pct !== null && (
+              <circle cx="32" cy="32" r="30" fill="none" stroke={pct >= 75 ? "#1e3a5f" : pct >= 50 ? "#f59e0b" : "#ef4444"} strokeWidth="2.5" strokeDasharray={`${(pct / 100) * 188.5} 188.5`} strokeLinecap={pct > 0 ? "round" : "butt"} />
+            )}
+          </svg>
+          <div style={{ background: color }}>{foto ? <img className={foto === fotoCred ? "cred" : ""} src={foto} alt="" onError={() => setRota(foto)} /> : ini(user?.nombre || "U")}</div>
+        </div>
+        <div className="bv-id">
+          <div className="bv-hola">Bienvenido/a</div>
+          <div className="bv-nom">{user?.nombre?.split(" ")[0]}</div>
+          <div className="bv-meta">
+            {!esVisita(user) && <span className="bv-rol">{rolFullLabel(user)}</span>}
+            <span>
+              {pct !== null ? `Asistencia ${pct}%` : "Sin registros aún"}
+              {especial ? <><span className="bv-est">★</span> Flexible</> : pct !== null && estrella ? <span className="bv-est" title="¡Sin ausencias este año!">★</span> : null}
+            </span>
+          </div>
+        </div>
+      </div>
+      <div className="bv-filas">
+        <div className="bv-fila">
+          <BvIcono oro d="M12 3v18M7 8.5h10" />
+          <div className="bv-tx">
+            <small>Santoral de hoy</small>
+            <b>{santoral || "—"}</b>
+          </div>
+        </div>
+        <CumpleanosCompacto members={members} setSection={setSection} />
+        {esCuerdaAdmin(user) && <PausaActualizaciones />}
+      </div>
     </div>
   );
 }
@@ -18078,28 +18191,20 @@ function PausaActualizaciones() {
     }
   };
   return (
-    <div style={{ display: "inline-flex", flexDirection: "column", alignItems: "flex-start", marginTop: 9 }}>
-      <button
-        type="button"
-        onClick={cambiar}
-        role="switch"
-        aria-checked={pausada}
-        aria-label="Pausar actualizaciones de la app"
-        style={{ display: "inline-flex", alignItems: "center", gap: 10, padding: "6px 8px 6px 12px", borderRadius: 999, cursor: "pointer", fontFamily: "inherit", textAlign: "left", border: pausada ? "1px solid #e3c766" : "1px solid #e3e9f2", background: pausada ? "linear-gradient(135deg,#fffaf0,#fff3d6)" : "linear-gradient(180deg,#ffffff,#f7f9fd)", boxShadow: pausada ? "0 4px 14px rgba(184,144,31,.18)" : "0 2px 10px rgba(15,39,68,.06)" }}
-      >
-        <span style={{ display: "block" }}>
-          <span style={{ display: "block", fontSize: 9, fontWeight: 700, letterSpacing: "0.2em", textTransform: "uppercase", color: pausada ? "#a9780a" : "#8a94a6" }}>Actualizaciones de la app</span>
-          <span style={{ display: "block", fontSize: 12.5, fontWeight: 700, color: "#0f2744", marginTop: 1 }}>
-            {pausada ? "En pausa · nadie se reinicia" : "Activas · se reinician con cada versión"}
-          </span>
-        </span>
-        <span style={{ width: 40, height: 22, borderRadius: 999, background: pausada ? "linear-gradient(135deg,#e8c76a,#b8901f)" : "#cbd5e1", position: "relative", flexShrink: 0, transition: "background .2s" }}>
-          <span style={{ position: "absolute", top: 2, left: pausada ? 20 : 2, width: 18, height: 18, borderRadius: "50%", background: "#fff", boxShadow: "0 1px 4px rgba(0,0,0,.3)", transition: "left .2s" }} />
-        </span>
-      </button>
-      {err && <span style={{ fontSize: 11, color: "#b91c1c", marginTop: 4 }}>No se pudo guardar. Intenta de nuevo.</span>}
+    <>
+      <div className="bv-fila">
+        <BvIcono oro={pausada} d="M20 11a8 8 0 0 0-14.3-4L4 9M4 4v5h5M4 13a8 8 0 0 0 14.3 4L20 15M20 20v-5h-5" />
+        <div className="bv-tx">
+          <small>Actualizaciones de la app</small>
+          <b>{pausada ? "En pausa" : "Activas"}</b>
+          <span className={err ? "mal" : ""}>{err ? "No se pudo guardar. Intenta de nuevo." : pausada ? "A nadie se le reinicia el portal" : "El portal se reinicia con cada versión"}</span>
+        </div>
+        <button type="button" className={"bv-btn" + (pausada ? "" : " sua")} onClick={cambiar} aria-label={pausada ? "Reanudar actualizaciones" : "Pausar actualizaciones"}>
+          {pausada ? "Reanudar" : "Pausar"}
+        </button>
+      </div>
       <EstadoVersiones />
-    </div>
+    </>
   );
 }
 
@@ -19357,80 +19462,8 @@ function Dashboard({
         <>
           {/* ── Inicio: hero + cuota a lo ancho, luego 2 columnas ── */}
           <style>{`.dash-2col{display:grid;grid-template-columns:minmax(0,1.9fr) minmax(300px,0.9fr);gap:12px;align-items:start}.dash-col{display:flex;flex-direction:column;gap:10px;min-width:0}.dash-side{gap:8px}.dash-side .dash-col{gap:8px}@media(max-width:900px){.dash-2col,.grid-stats{grid-template-columns:1fr !important}}`}</style>
-          {/* ── Banda superior: bienvenida · cumpleaños · santoral ── */}
-          <style>{`.dash-band{display:grid;grid-template-columns:minmax(0,1fr);margin-bottom:14px;border-radius:22px;background:linear-gradient(180deg,#ffffff,#f7f9fd);border:1px solid #e3e9f2;box-shadow:0 8px 28px rgba(15,39,68,.07);position:relative}.dash-pane{padding:16px 20px;display:flex;align-items:center;gap:14px;min-width:0;border-right:1px solid #edf1f7}.dash-pane:last-child{border-right:none}@media(max-width:560px){.cum-chip{margin-left:0!important}}@media(max-width:900px){.dash-band{grid-template-columns:1fr}.dash-pane{border-right:none;border-bottom:1px solid #edf1f7}.dash-pane:last-child{border-bottom:none}}`}</style>
-          <div className="dash-band">
-            <div className="dash-pane" style={{ flexWrap: "wrap" }}>
-              <div style={{ position: "relative", flexShrink: 0, width: 64, height: 64 }}>
-                <svg width="64" height="64" style={{ position: "absolute", inset: 0, transform: "rotate(-90deg)" }}>
-                  <circle cx="32" cy="32" r="29" fill="none" stroke="#e5eaf2" strokeWidth="3" />
-                  {pctAsistencia !== null && (
-                    <circle
-                      cx="32"
-                      cy="32"
-                      r="29"
-                      fill="none"
-                      stroke={pctAsistencia >= 75 ? "#1e3a5f" : pctAsistencia >= 50 ? "#f59e0b" : "#ef4444"}
-                      strokeWidth="3"
-                      strokeDasharray={`${(pctAsistencia / 100) * 182.2} 182.2`}
-                      strokeLinecap="round"
-                    />
-                  )}
-                </svg>
-                <div
-                  style={{
-                    position: "absolute",
-                    inset: 7,
-                    borderRadius: "50%",
-                    background: cc,
-                    overflow: "hidden",
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    color: "white",
-                    fontSize: 18,
-                    fontWeight: 700,
-                  }}
-                >
-                  {user?.foto_url ? (
-                    <img src={user.foto_url} alt="" style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
-                  ) : (
-                    ini(user?.nombre || "U")
-                  )}
-                </div>
-              </div>
-              <div style={{ minWidth: 0, flex: "1 1 170px" }}>
-                <div style={{ fontSize: 9.5, fontWeight: 700, letterSpacing: "0.26em", textTransform: "uppercase", color: "#8a94a6" }}>
-                  Bienvenido/a
-                </div>
-                <div style={{ fontFamily: "'Plus Jakarta Sans','Inter',system-ui,sans-serif", letterSpacing: "-0.02em", fontSize: 24, fontWeight: 800, color: "#0f2744", lineHeight: 1.15, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
-                  {user?.nombre?.split(" ")[0]}
-                </div>
-                <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", marginTop: 5 }}>
-                  {!esVisita(user) && (
-                    <span style={{ fontSize: 10.5, fontWeight: 600, color: "#1e3a5f", background: "#eaf0f8", borderRadius: 980, padding: "2px 9px" }}>
-                      {rolFullLabel(user)}
-                    </span>
-                  )}
-                  <span style={{ fontSize: 11, fontWeight: 600, color: "#475569" }}>
-                    {pctAsistencia !== null ? `Asistencia ${pctAsistencia}%` : "Sin registros aún"}
-                    {stDash.especial && <span style={{ marginLeft: 5, fontSize: 11, fontWeight: 700, color: "#6b7a90", whiteSpace: "nowrap" }}><span style={{ color: "#c9a227" }}>★</span> Flexible</span>}
-                    {pctAsistencia !== null && tieneEstrella && !stDash.especial && (
-                      <span title="¡Sin ausencias este año!" style={{ marginLeft: 5 }}>⭐</span>
-                    )}
-                  </span>
-                </div>
-                <div title={santoral || ""} style={{ display: "flex", alignItems: "flex-start", gap: 6, marginTop: 7, fontSize: 11.5, lineHeight: 1.35, color: "#475569", minWidth: 0 }}>
-                  <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#b8901f" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0, marginTop: 2 }}><path d="M12 3v18M7 8h10" /></svg>
-                  <span style={{ display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }}>
-                    <b style={{ color: "#0f2744", fontWeight: 700 }}>Santoral:</b> {santoral || "—"}
-                  </span>
-                </div>
-                {esCuerdaAdmin(user) && <PausaActualizaciones />}
-              </div>
-              <CumpleanosCompacto members={members} setSection={setSection} />
-            </div>
-          </div>
+          {/* ── Tarjeta de bienvenida ── */}
+          <TarjetaBienvenida user={user} members={members} setSection={setSection} pct={pctAsistencia} especial={stDash.especial} estrella={tieneEstrella} santoral={santoral} color={cc} />
           <CredencialInicio user={user} />
           <BannerWidget isAdmin={isAdmin} />
           {esCuerdaAdmin(user) && pendientes && pendientes.length > 0 && (
@@ -56375,79 +56408,20 @@ function CumpleanosCompacto({ members, setSection }) {
   const cuando = (d) =>
     d === 0 ? "hoy" : d === 1 ? "mañana" : `en ${d} días`;
   const fechaTxt = (p) => `${p.day} de ${MESES[p.month - 1]}`;
-  const avatar = (m, size) => {
-    const col = CUERDAS[m.cuerda] || C.gray;
-    return (
-      <div
-        style={{
-          width: size,
-          height: size,
-          borderRadius: "50%",
-          flexShrink: 0,
-          background: col + "22",
-          border: `2px solid ${col}40`,
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          fontSize: size * 0.36,
-          fontWeight: 700,
-          color: col,
-          overflow: "hidden",
-        }}
-      >
-        {m.foto_url ? (
-          <img
-            src={m.foto_url}
-            alt=""
-            style={{ width: "100%", height: "100%", objectFit: "cover" }}
-          />
-        ) : (
-          (m.nombre || "?").charAt(0).toUpperCase()
-        )}
-      </div>
-    );
-  };
   const esHoy = primero._d === 0;
   const nombres = mismos.map(nombreCorto).join(" y ");
 
   return (
-    <button
-      type="button"
-      className="cum-chip"
-      onClick={() => setSection && setSection("cumpleanos")}
-      title="Ver calendario de cumpleaños"
-      style={{
-        marginLeft: "auto",
-        display: "inline-flex",
-        alignItems: "center",
-        gap: 10,
-        padding: "7px 16px 7px 7px",
-        maxWidth: "100%",
-        minWidth: 0,
-        borderRadius: 999,
-        border: esHoy ? "1px solid #e3c766" : "1px solid #e3e9f2",
-        background: esHoy ? "linear-gradient(135deg,#fffaf0,#fff3d6)" : "linear-gradient(180deg,#ffffff,#f7f9fd)",
-        boxShadow: esHoy ? "0 4px 14px rgba(184,144,31,.18)" : "0 2px 10px rgba(15,39,68,.06)",
-        cursor: "pointer",
-        fontFamily: "inherit",
-        textAlign: "left",
-        flexShrink: 0,
-      }}
-    >
-      <span style={{ padding: 2, borderRadius: "50%", background: esHoy ? "linear-gradient(135deg,#e8c76a,#b8901f)" : "linear-gradient(135deg,#d9e2f0,#b9c8de)", display: "inline-flex", flexShrink: 0 }}>
-        <span style={{ background: "#fff", borderRadius: "50%", padding: 2, display: "inline-flex" }}>{avatar(primero, 34)}</span>
+    <button type="button" className="bv-fila" onClick={() => setSection && setSection("cumpleanos")} title="Ver calendario de cumpleaños">
+      <span className={"bv-ico" + (esHoy ? " oro" : "")} aria-hidden="true">
+        {primero.foto_url ? <img src={primero.foto_url} alt="" /> : (primero.nombre || "?").charAt(0).toUpperCase()}
       </span>
-      <span style={{ minWidth: 0, display: "block" }}>
-        <span style={{ display: "block", fontSize: 9, fontWeight: 700, letterSpacing: "0.2em", textTransform: "uppercase", color: esHoy ? "#a9780a" : "#8a94a6" }}>
-          {esHoy ? "Cumple años hoy" : "Próximo cumpleaños"}
-        </span>
-        <span style={{ display: "block", fontSize: 13.5, fontWeight: 700, color: "#0f2744", letterSpacing: "-0.01em", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", maxWidth: 190, marginTop: 1 }}>
-          {nombres}
-        </span>
-        <span style={{ display: "block", fontSize: 11, fontWeight: 600, color: "#64748b", marginTop: 1 }}>
-          {esHoy ? "¡Salúdalo/a!" : `${fechaTxt(primero._p)} · ${cuando(primero._d)}`}
-        </span>
-      </span>
+      <div className="bv-tx">
+        <small>{esHoy ? "Cumple años hoy" : "Próximo cumpleaños"}</small>
+        <b>{nombres}</b>
+        <span>{esHoy ? "¡Salúdalo/a!" : fechaTxt(primero._p)}</span>
+      </div>
+      <span className={"bv-lado" + (esHoy ? " oro" : "")}>{esHoy ? "Hoy" : cuando(primero._d).replace(/^./, (c) => c.toUpperCase())}</span>
     </button>
   );
 }
