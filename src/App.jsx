@@ -41526,6 +41526,14 @@ async function crSubir(mid, blob, anterior) {
   window.dispatchEvent(new CustomEvent("mj-credencial-cambio", { detail: { mid: String(mid), foto: v } }));
   return v;
 }
+// Aviso push a la administración cuando un integrante sube o cambia su propia foto
+async function crAvisarFoto(m, cambio) {
+  if (!m || esCuerdaAdmin(m)) return;
+  const ids = await rsIdsAdminDb();
+  if (!ids.length) return;
+  const quien = mjNombreApellido(m.nombre) || "Un integrante";
+  await sendPushToUsers(ids, cambio ? "Cambio de foto de credencial 📷" : "Nueva foto de credencial 📷", `${quien} ${cambio ? "cambió" : "subió"} su foto. Revísala en Credenciales.`);
+}
 const CR_CSS = `
 .crd-full{position:fixed;inset:0;z-index:9800;background:#e9ebef;display:flex;justify-content:center;animation:crdIn .28s ease}
 @keyframes crdIn{from{opacity:0;transform:scale(.97)}to{opacity:1;transform:none}}
@@ -42054,6 +42062,7 @@ function FotoCredencialPedido({ user, listo }) {
               onListo={(v) => {
                 setD((x) => ({ ...x, fotos: { ...x.fotos, [String(user.id)]: v } }));
                 setGracias(true);
+                crAvisarFoto(user, !!actual);
               }}
             />
             {actual && <CrAutorizar user={user} d={d} setD={setD} />}
@@ -42100,7 +42109,14 @@ function FotoCredencialPerfil({ user }) {
     <div style={{ background: "#fff", border: "1px solid #e6ecf4", borderRadius: 18, padding: 18, marginBottom: 20, maxWidth: 420, fontFamily: "var(--font-sans)" }}>
       <div style={{ fontSize: 16, fontWeight: 800, color: "#0f1b2d" }}>Tu credencial del coro</div>
       <div style={{ fontSize: 13, color: "#6b7a90", marginTop: 3 }}>De frente, con buena luz y fondo claro.</div>
-      <FotoCredencialEditor m={user} anterior={f} onListo={(v) => setD((x) => ({ ...x, fotos: { ...x.fotos, [String(user.id)]: v } }))} />
+      <FotoCredencialEditor
+        m={user}
+        anterior={f}
+        onListo={(v) => {
+          setD((x) => ({ ...x, fotos: { ...x.fotos, [String(user.id)]: v } }));
+          crAvisarFoto(user, !!f);
+        }}
+      />
       <CrAutorizar user={user} d={d} setD={setD} />
     </div>
   );
