@@ -40032,7 +40032,32 @@ async function mjCargarBloqueosManuales() {
   return mapa;
 }
 async function mjSetBloqueoManual(memberId, activo) {
-  return setConfig(`${MJ_BLOQ_MANUAL}${memberId}`, JSON.stringify({ activo: !!activo, en: new Date().toISOString() }));
+  const ok = await setConfig(`${MJ_BLOQ_MANUAL}${memberId}`, JSON.stringify({ activo: !!activo, en: new Date().toISOString() }));
+  try {
+    window.dispatchEvent(new Event("mj-bloqueo-manual"));
+  } catch (e) {}
+  return ok;
+}
+// Integrantes cuyo cumpleaños se muestra: sin los suspendidos por el admin ni los dados de baja.
+// null mientras no se sepa quién está suspendido, para no mostrar a alguien que no corresponde.
+function useMiembrosCumple(members) {
+  const [susp, setSusp] = useState(null);
+  useEffect(() => {
+    let vivo = true;
+    const cargar = () => mjCargarBloqueosManuales().then((m) => vivo && m && setSusp(m));
+    const alVolver = () => {
+      if (document.visibilityState === "visible") cargar();
+    };
+    cargar();
+    window.addEventListener("mj-bloqueo-manual", cargar);
+    document.addEventListener("visibilitychange", alVolver);
+    return () => {
+      vivo = false;
+      window.removeEventListener("mj-bloqueo-manual", cargar);
+      document.removeEventListener("visibilitychange", alVolver);
+    };
+  }, []);
+  return useMemo(() => (susp ? (members || []).filter((m) => m.activo !== false && !susp[String(m.id)]) : null), [members, susp]);
 }
 function BloqueoManual({ user, onSalir }) {
   const [bloq, setBloq] = useState(false);
@@ -56220,7 +56245,8 @@ function Reglamento() {
 }
 
 // ── Cumpleaños compacto: el más próximo en una franja horizontal + "Ver más" ──
-function CumpleanosCompacto({ members, setSection }) {
+function CumpleanosCompacto({ members: todos, setSection }) {
+  const members = useMiembrosCumple(todos);
   const MESES = [
     "enero","febrero","marzo","abril","mayo","junio",
     "julio","agosto","septiembre","octubre","noviembre","diciembre",
@@ -56617,7 +56643,12 @@ function ProximosCumpleanosWidget({ members, setSection }) {
 // ══════════════════════════════════════════════════════════════════════
 //  COMPONENTE CUMPLEAÑOS
 // ══════════════════════════════════════════════════════════════════════
-function Cumpleanos({ members }) {
+function Cumpleanos({ members: todos }) {
+  const visibles = useMiembrosCumple(todos);
+  if (!visibles) return <Spinner />;
+  return <CumpleanosCalendario members={visibles} />;
+}
+function CumpleanosCalendario({ members }) {
   const MESES = [
     "Enero",
     "Febrero",
