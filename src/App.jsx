@@ -4230,7 +4230,7 @@ function AppInner() {
       <ControlAccesoAsistencia user={user} members={members} asistencia={asistencia} eventosDb={eventos} listo={firstLoadDone} onSalir={handleSignOut} conv={convData} />
       <ConfirmacionMisa user={user} members={members} asistencia={asistencia} eventosDb={eventos} listo={firstLoadDone} conv={convData} onCambio={recargarConv} />
       <RenovacionServicioIntegrante user={user} members={members} asistencia={asistencia} eventosDb={eventos} listo={firstLoadDone} onSalir={handleSignOut} />
-      <FotoCredencialPedido user={user} listo={firstLoadDone && view === "app" && !tutoActivo} />
+      <FotoCredencialPedido user={user} listo={firstLoadDone && view === "app" && !tutoActivo} onSalir={handleSignOut} />
       <BloqueoManual user={user} onSalir={handleSignOut} />
 
       {/* ── Modal explicativo notificaciones push ── */}
@@ -41528,9 +41528,11 @@ async function mjDarDeBaja(member) {
 // ══════════════════════════════════════════════════════════════════════════
 // FOTO PARA LA CREDENCIAL
 // config "credencial_config" = { modo: "no" | "recordar" | "obligatoria", en }
-// Desde el 22-12-2026 la foto se pide siempre (antiguos y nuevos): un "no" sin fecha "en" es anterior a eso y cuenta como "recordar"
+// Desde el 25-12-2026 la foto es obligatoria para entrar (antiguos y nuevos): lo elegido antes de CR_OBLIGATORIA_DESDE
+// ya no cuenta. Lo que el admin elija después en Credenciales sí se respeta.
 // config "credencial_foto_<id>" = { url, en }   (foto 3x4, 900x1200, bucket avatars)
 // ══════════════════════════════════════════════════════════════════════════
+const CR_OBLIGATORIA_DESDE = "2026-12-25T17:20:00.000Z";
 const CR_FOTO = "credencial_foto_";
 const CR_SERVICIO = "Capilla Sagrada Familia, Maipú"; // lugar de servicio que muestra el QR (editable en Credenciales)
 const crPideFoto = (m) => !!m && m.activo !== false && !esVisita(m) && m.cuerda !== "Visita" && !esMusico(m) && !esInvitadoRol(m) && (m.acceso || "aprobado") === "aprobado";
@@ -41538,11 +41540,11 @@ async function crCargar() {
   const rows = await mjConfigPorPrefijo("credencial_");
   if (!rows) return null;
   // Lectura vacía (sin permiso o sesión vencida): no se sabe quién tiene foto, así que no se pide
-  const out = { modo: rows.length ? "recordar" : "no", fotos: {}, autoriza: {}, servicio: CR_SERVICIO };
+  const out = { modo: rows.length ? "obligatoria" : "no", fotos: {}, autoriza: {}, servicio: CR_SERVICIO };
   rows.forEach((x) => {
     if (x.key.startsWith("credencial_datos_")) out.autoriza[x.key.slice("credencial_datos_".length)] = !!(x.value && x.value.ok);
     else if (x.key === "credencial_servicio") out.servicio = (x.value && x.value.lugar) || CR_SERVICIO;
-    else if (x.key === "credencial_config") out.modo = !x.value || !x.value.modo || (x.value.modo === "no" && !x.value.en) ? "recordar" : x.value.modo;
+    else if (x.key === "credencial_config") out.modo = x.value && x.value.modo && String(x.value.en || "") >= CR_OBLIGATORIA_DESDE ? x.value.modo : "obligatoria";
     else if (x.key.startsWith(CR_FOTO) && x.value && x.value.url) out.fotos[x.key.slice(CR_FOTO.length)] = x.value;
   });
   return out;
@@ -42051,7 +42053,7 @@ function CredencialInicio({ user }) {
   );
 }
 // Se le muestra a cada integrante al entrar, solo si el admin activó el pedido y aún no sube su foto
-function FotoCredencialPedido({ user, listo }) {
+function FotoCredencialPedido({ user, listo, onSalir }) {
   useIngresosMJ();
   const [d, setD] = useState(null);
   const [omitida, setOmitida] = useState(() => {
@@ -42078,8 +42080,9 @@ function FotoCredencialPedido({ user, listo }) {
   if (!aplica || !listo || !d || !_mjPausas || (mjEnPausa(user.id) && !porLink)) return null;
   const actual = d.fotos[String(user.id)];
   const falta = d.modo !== "no" && !actual;
-  if (!gracias && !porLink && (!falta || omitida)) return null;
   const obligatoria = falta && d.modo === "obligatoria" && !mjEnPausa(user.id) && !esCuerdaAdmin(user);
+  // Si es obligatoria no sirve haber tocado «Ahora no» antes
+  if (!gracias && !porLink && !obligatoria && (!falta || omitida)) return null;
   const cerrar = () => {
     try {
       sessionStorage.setItem("mj_foto_cred", "1");
@@ -42111,6 +42114,7 @@ function FotoCredencialPedido({ user, listo }) {
           <>
             <h3>{actual ? "Tu credencial del coro" : "Sube tu foto para la credencial del coro"}</h3>
             <p>{actual ? "Así quedará. Si quieres, puedes cambiar la foto." : "De frente, con buena luz, fondo claro y sin lentes de sol ni gorro."}</p>
+            {obligatoria && <p style={{ fontWeight: 700, color: "#0f1b2d" }}>Para entrar al portal necesitas subir tu foto.</p>}
             {!actual && <p style={{ fontSize: 12.5 }}>El QR de la credencial mostrará tu nombre, foto, cuerda y RUT, para acreditarnos ante autoridades.</p>}
             <FotoCredencialEditor
               m={user}
@@ -42123,6 +42127,7 @@ function FotoCredencialPedido({ user, listo }) {
             />
             {actual && <CrAutorizar user={user} d={d} setD={setD} />}
             {!obligatoria && <button type="button" className="cr-b" onClick={cerrar}>{actual ? "Entrar al portal" : "Ahora no"}</button>}
+            {obligatoria && <button type="button" className="cr-b" onClick={onSalir}>Salir</button>}
           </>
         )}
       </div>
