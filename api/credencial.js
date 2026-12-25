@@ -6,6 +6,7 @@
 // El correo solo sale si la propia persona lo autorizó (config "credencial_datos_<id>" = { ok: true, en }). Si ya no es integrante no entrega ningún dato.
 // Códigos: config "credencial_codigo_<idIntegrante>" = { c: "<código>" }
 import { SB_URL, SB_KEY } from "./recordatorio-checkin.js";
+import { leerSuspendidos } from "./_pausas.js";
 
 const H = { apikey: SB_KEY, Authorization: `Bearer ${SB_KEY}` };
 async function sb(path) {
@@ -45,6 +46,8 @@ export default async function handler(req, res) {
     let vigente = !!m && m.activo !== false && (m.acceso || "aprobado") === "aprobado" && !!(m.cuerda || "").trim();
     // Quien contestó «No renuevo» deja de ser integrante el 1 de enero de ese año (salvo que el director lo habilite)
     const anio = Number(new Intl.DateTimeFormat("en-CA", { timeZone: "America/Santiago", year: "numeric" }).format(new Date()));
+    // Suspendido: sale como Ex Integrante hasta que el director lo habilite
+    if (vigente && m.cuerda !== "Admin" && (await leerSuspendidos(sb)).has(String(id))) vigente = false;
     let hasta = 0; // último año para el que renovó su servicio
     if (vigente && m.cuerda !== "Admin") {
       const [r, d] = await Promise.all([config(`renov_${anio}_${id}`), config(`renov_desbloqueo_${anio}_${id}`)]);

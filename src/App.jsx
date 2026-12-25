@@ -41836,7 +41836,7 @@ function VerificarCredencial() {
   };
   useEffect(pedir, []);
   const m = r && r.estado === "vigente" ? r.integrante : null;
-  const titulo = !r ? "Verificando…" : r.error ? "No se pudo verificar" : m ? "Integrante vigente" : r.estado === "no_vigente" ? "Credencial no vigente" : "Credencial no reconocida";
+  const titulo = !r ? "Verificando…" : r.error ? "No se pudo verificar" : m ? "Integrante vigente" : r.estado === "no_vigente" ? "Ex Integrante" : "Credencial no reconocida";
   const texto = !r ? "" : r.error ? "Revisa tu conexión e intenta de nuevo." : m ? "" : r.estado === "no_vigente" ? "Esta persona ya no es integrante activa del coro." : "Este código no corresponde a ningún integrante del coro.";
   const mal = r && !r.error && !m;
   return (
