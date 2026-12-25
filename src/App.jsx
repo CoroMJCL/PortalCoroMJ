@@ -38456,8 +38456,14 @@ const SLE_CSS = `
 `;
 
 // ── Inicio: aviso de la lista de cantos para ensayar vigente ──
+// Listas que el Director pidió sacar del inicio (25-12-2026: la de Navidad 2026). Siguen en el menú Pauta de Ensayo.
+const mjEnsFueraDeInicio = (l) => {
+  const hasta = String(l.hasta || "");
+  return (!!hasta && hasta <= "2026-12-31") || (mjHoyISO() <= "2027-01-31" && /navid/i.test(l.titulo || ""));
+};
 function EnsayoInicioWidget({ user, setSection }) {
-  const [listas, setListas] = useState([]);
+  const [todas, setListas] = useState([]);
+  const listas = todas.filter((l) => !mjEnsFueraDeInicio(l));
   const [modoId, setModoId] = useState(null); // lista abierta en Modo Ensayo
   const { bloqueo, listo: convLista } = useEnsConv(user);
   const [pendiente, setPendiente] = useState(null); // { l, accion } que quiso hacer antes de confirmar la misa
@@ -38478,7 +38484,7 @@ function EnsayoInicioWidget({ user, setSection }) {
   // Guarda en el teléfono solo lo que la persona puede ver
   useEffect(() => {
     if (!cargadas || !convLista) return;
-    mjPrepararEnsayosOffline(bloqueo ? [] : listas).catch(() => {});
+    mjPrepararEnsayosOffline(bloqueo ? [] : todas).catch(() => {});
   }, [cargadas, convLista, !!bloqueo]);
   // Al confirmar «Sí» se hace lo que quería (abrir la lista o el Modo Ensayo)
   useEffect(() => {
