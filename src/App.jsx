@@ -19477,6 +19477,7 @@ function Dashboard({
           {/* ── Tarjeta de bienvenida ── */}
           <TarjetaBienvenida user={user} members={members} setSection={setSection} pct={pctAsistencia} especial={stDash.especial} estrella={tieneEstrella} santoral={santoral} color={cc} />
           <CredencialInicio user={user} />
+          <NuestroCoroInicio setSection={setSection} />
           <BannerWidget isAdmin={isAdmin} />
           {esCuerdaAdmin(user) && pendientes && pendientes.length > 0 && (
             <div
@@ -42695,6 +42696,26 @@ const NC_CSS = `
 .nc-ver small{display:block;font-size:14px;font-weight:700;color:#94703c;margin-top:3px}
 .nc-ver button{width:100%;height:46px;margin-top:14px;border:1px solid #e3e9f2;border-radius:13px;background:#fff;color:#1e3a5f;font:inherit;font-size:14.5px;font-weight:800;cursor:pointer}
 `;
+// Acceso desde el inicio, con el mismo estilo de «Mi credencial»
+function NuestroCoroInicio({ setSection }) {
+  return (
+    <>
+      <style>{CR_CSS}</style>
+      <button type="button" className="crd-btn" onClick={() => setSection("nuestro_coro")}>
+        <span style={{ width: 32, height: 46, flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center", color: "#1e3a5f" }}>
+          <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <circle cx="9" cy="8" r="3.5" /><path d="M3 20c.8-3.5 3.2-5.5 6-5.5s5.2 2 6 5.5" /><path d="M16 4.8a3.5 3.5 0 0 1 0 6.4M18 14.8c1.6.8 2.6 2.5 3 5.2" />
+          </svg>
+        </span>
+        <span style={{ flex: 1, minWidth: 0 }}>
+          <b>Nuestro Coro</b>
+          <small>Conoce a quienes sirven contigo</small>
+        </span>
+        <em>Ver</em>
+      </button>
+    </>
+  );
+}
 function NuestroCoro({ members }) {
   const [fotos, setFotos] = useState(undefined); // undefined: cargando · null: no se pudo leer
   const [cuerda, setCuerda] = useState("");
