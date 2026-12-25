@@ -301,7 +301,7 @@ async function mjPushPautaPublicada(pauta, titulo, texto) {
     const conv = await mjCargarConvocatorias();
     if (conv && conv.conv && pauta && conv.conv[pauta.fecha]) {
       const resp = (conv.resp && conv.resp[pauta.fecha]) || {};
-      const ids = Object.keys(resp).filter((k) => resp[k] && resp[k].r === "si");
+      const ids = Object.keys(resp).filter((k) => resp[k] && resp[k].r === "si" && !mjSuspendido({ id: k }));
       return ids.length ? sendPushToUsers(ids, titulo, texto, "/") : { ok: true, recipients: 0 };
     }
   } catch (e) {}
@@ -1193,6 +1193,7 @@ const G = `
 const NAV = [
   { id: "dashboard", icon: "⊞", label: "Inicio" },
   { id: "perfil", icon: "◎", label: "Mi Perfil" },
+  { id: "nuestro_coro", icon: "👥", label: "Nuestro Coro" },
   { id: "reglamento", icon: "📜", label: "Reglamento" },
   { id: "renovacion", icon: "✍", label: "Renovación de Servicio" },
   { id: "estudio", icon: "🎓", label: "Estudio MJ" },
@@ -1509,6 +1510,7 @@ function SectionTitle({ title, subtitle, action }) {
 const NAV_ICONOS = {
   dashboard: <><path d="M3 10.5 12 3l9 7.5" /><path d="M5 9.5V20h14V9.5" /><path d="M10 20v-6h4v6" /></>,
   perfil: <><circle cx="12" cy="8" r="4" /><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6" /></>,
+  nuestro_coro: <><rect x="4" y="3" width="16" height="18" rx="2.5" /><circle cx="12" cy="10" r="2.8" /><path d="M7.5 17.5c.6-2.3 2.3-3.5 4.5-3.5s3.9 1.2 4.5 3.5" /></>,
   reglamento: <><path d="M7 3h8l4 4v14H7z" /><path d="M15 3v4h4" /><path d="M10 12h6M10 16h6" /></>,
   renovacion: <><path d="M6 3h9l4 4v8" /><path d="M6 3v18h7" /><path d="M9 9h6M9 13h4" /><path d="m15 20 1.5 1.5L21 17" /></>,
   curso_guitarra: <><path d="M14 4l6 6" /><path d="M17 7l-5.5 5.5" /><path d="M11.5 12.5a3.5 3.5 0 1 0-1.4 4.6A3 3 0 1 1 6.9 13.9a3.5 3.5 0 0 0 4.6-1.4z" /></>,
@@ -1537,7 +1539,7 @@ const NAV_ICONOS = {
 const NAV_GRUPOS_MENU = [
   { t: "Principal", ids: ["dashboard", "agenda", "pauta_misa", "pauta_ensayo", "asistencia"] },
   { t: "Música", ids: ["cancionero_digital", "material_ensayo", "documentos", "estudio", "sala_ensayo", "biblioteca", "podcast"] },
-  { t: "Comunidad", ids: ["oraciones", "cumpleanos", "reglamento", "renovacion", "guia", "perfil"] },
+  { t: "Comunidad", ids: ["nuestro_coro", "oraciones", "cumpleanos", "reglamento", "renovacion", "guia", "perfil"] },
   { t: "Administración", ids: ["gestion_integrantes", "admin", "solicitudes", "subir_material", "finanzas", "info_gastos"] },
 ];
 function mjNavVisible(item, user) {
@@ -2745,7 +2747,13 @@ function AppInner() {
   const [mobileMenu, setMobileMenu] = useState(false);
 
   // Datos desde Supabase
-  const [members, setMembers] = useState([]);
+  const [membersTodos, setMembers] = useState([]); // todas las cuentas: solo para el módulo Integrantes
+  const suspVer = useSuspendidos(view === "app");
+  // El resto del portal trabaja solo con integrantes activos: sin suspendidos ni dados de baja
+  const members = useMemo(
+    () => membersTodos.filter((m) => String(m.id) === String(user && user.id) || (m.activo !== false && !mjSuspendido(m))),
+    [membersTodos, suspVer, user && user.id]
+  );
   const [eventos, setEventos] = useState([]);
   // Eventos desde Google Calendar (usados en el Dashboard)
   const [gcalEventos, setGcalEventos] = useState([]);
@@ -2984,6 +2992,8 @@ function AppInner() {
             return todo;
           })().catch(() => []),
         ]);
+      await mjCargarSuspendidos(); // antes de mostrar la lista, para no contar a quien no corresponde
+      _mjMiembrosTodos = m || [];
       setMembers((m || []).filter((u) => u.cuerda && u.cuerda.trim() !== ""));
       setEventos(ev || []);
       _mjEventosDb = ev || [];
@@ -4232,6 +4242,7 @@ function AppInner() {
       <RenovacionServicioIntegrante user={user} members={members} asistencia={asistencia} eventosDb={eventos} listo={firstLoadDone} onSalir={handleSignOut} />
       <FotoCredencialPedido user={user} listo={firstLoadDone && view === "app" && !tutoActivo} onSalir={handleSignOut} />
       <BloqueoManual user={user} onSalir={handleSignOut} />
+      {esCuerdaAdmin(user) && firstLoadDone && <SincronizarSuspendidos members={membersTodos} asistencia={asistencia} eventosDb={eventos} />}
 
       {/* ── Modal explicativo notificaciones push ── */}
       {showPushModal && !tutoActivo &&
@@ -4813,7 +4824,7 @@ function AppInner() {
                 <Noticias noticias={avisos} onReload={loadData} />
               )}
               {section === "reglamento" && <Reglamento />}
-              {section === "renovacion" && esCuerdaAdmin(user) && <AdminRenovaciones members={members} asistencia={asistencia} eventosDb={eventos} />}
+              {section === "renovacion" && esCuerdaAdmin(user) && <AdminRenovaciones members={membersTodos.filter((m) => m.activo !== false && !mjSuspendidoManual(m))} asistencia={asistencia} eventosDb={eventos} />}
               {section === "curso_guitarra" && <CursoGuitarra />}
               {section === "estudio" && (
                 <EstudioMJ
@@ -4841,6 +4852,7 @@ function AppInner() {
                   user={user}
                 />
               )}
+              {section === "nuestro_coro" && !esMusico(user) && !esInvitadoRol(user) && !esVisita(user) && <NuestroCoro members={members} />}
               {section === "cumpleanos" && <Cumpleanos members={members} />}
               {section === "biblioteca" && (
                 <Biblioteca
@@ -4886,7 +4898,7 @@ function AppInner() {
                 />
               )}
               {section === "gestion_integrantes" && esCuerdaAdmin(user) && (
-                <GestionIntegrantes members={members} asistencia={asistencia} eventosDb={eventos} pautas={pautas} user={user} onReload={loadData} />
+                <GestionIntegrantes members={members} todos={membersTodos} asistencia={asistencia} eventosDb={eventos} pautas={pautas} user={user} onReload={loadData} />
               )}
               {section === "admin" && user?.cuerda === "Admin" && (
                 <Admin
@@ -16450,7 +16462,7 @@ function AccesoPautaBoton({ pauta, abrirInicial, onGuardado, estilo }) {
     if (!abierto) return;
     setCargando(true);
     Promise.all([supabase("integrantes", { order: "&order=nombre.asc" }).catch(() => []), mjCargarAccesosPauta()]).then(([m, ac]) => {
-      setLista((m || []).filter((u) => u.cuerda && u.cuerda.trim() !== "" && u.cuerda !== "Admin"));
+      setLista((m || []).filter((u) => u.cuerda && u.cuerda.trim() !== "" && u.cuerda !== "Admin" && u.activo !== false && !mjSuspendido(u)));
       const a0 = ac[pauta.id];
       setRestringida(!!(a0 && a0.restringida));
       setSel(((a0 && a0.ids) || []).map(String));
@@ -28246,7 +28258,7 @@ function AdminIntegrantes({ members, onReload, foco }) {
       `}</style>
       <div className="ai-top">
         <div className="ai-cnt">
-          <b>{members.length}</b> integrantes · {admins.length} admin{admins.length !== 1 ? "s" : ""}
+          <b>{members.filter((m) => m.activo !== false && !mjSuspendido(m)).length}</b> integrantes activos · {admins.length} admin{admins.length !== 1 ? "s" : ""}
         </div>
         <button className="ai-new" onClick={() => setShowForm((p) => !p)}>
           <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round"><path d="M12 5v14M5 12h14" /></svg>
@@ -40020,7 +40032,7 @@ function useDesbloqueos() {
 }
 // ── Bloqueo manual (lo pone el admin en el módulo Integrantes) ─────────────────────
 // config "bloqueo_manual_<id>" = { activo: true|false, en }. Silencioso: no se notifica al integrante;
-// solo al intentar usar el portal ve que debe hablar con el Director del Coro. No toca asistencia ni convocatorias.
+// solo al intentar usar el portal ve que debe hablar con el Director del Coro.
 const MJ_BLOQ_MANUAL = "bloqueo_manual_";
 async function mjCargarBloqueosManuales() {
   const rows = await mjConfigPorPrefijo(MJ_BLOQ_MANUAL);
@@ -40037,6 +40049,90 @@ async function mjSetBloqueoManual(memberId, activo) {
     window.dispatchEvent(new Event("mj-bloqueo-manual"));
   } catch (e) {}
   return ok;
+}
+// ── Suspendidos: no se cuentan en ninguna sección hasta que el admin los habilita ──
+// Son los mismos que el módulo Integrantes muestra como «Suspendidos»: los que suspendió el admin (bloqueo_manual_<id>)
+// y los bloqueados por ausencias, convocatorias sin responder o renovación. Estos últimos los calcula la sesión del admin
+// y los deja en config "suspendidos_auto" = { ids, en }, para que los lean los demás teléfonos, los links públicos y el servidor.
+const MJ_SUSP_AUTO = "suspendidos_auto";
+let _mjMiembrosTodos = [];
+let _mjSusp = (() => {
+  try {
+    const v = JSON.parse(localStorage.getItem("mj_suspendidos") || "null");
+    if (v && v.manual && v.auto) return v;
+  } catch (e) {}
+  return { manual: {}, auto: {} };
+})();
+const mjSuspendidoManual = (m) => !!m && !esCuerdaAdmin(m) && !!_mjSusp.manual[String(m.id)];
+const mjSuspendido = (m) => !!m && !esCuerdaAdmin(m) && (!!_mjSusp.manual[String(m.id)] || !!_mjSusp.auto[String(m.id)]);
+async function mjCargarSuspendidos() {
+  const [manual, rows] = await Promise.all([mjCargarBloqueosManuales().catch(() => null), mjConfigPorPrefijo(MJ_SUSP_AUTO).catch(() => null)]);
+  if (!manual || !rows) return false; // sin señal: se mantiene lo último que se supo
+  const f = rows.find((x) => x.key === MJ_SUSP_AUTO);
+  const auto = {};
+  ((f && f.value && f.value.ids) || []).forEach((id) => (auto[String(id)] = true));
+  const nuevo = { manual: Object.fromEntries(Object.keys(manual).map((k) => [k, true])), auto };
+  const antes = JSON.stringify(_mjSusp);
+  _mjSusp = nuevo;
+  if (JSON.stringify(nuevo) !== antes) {
+    try {
+      localStorage.setItem("mj_suspendidos", JSON.stringify(nuevo));
+    } catch (e) {}
+    window.dispatchEvent(new Event("mj-suspendidos"));
+  }
+  return true;
+}
+function useSuspendidos(activo) {
+  const [ver, setVer] = useState(0);
+  useEffect(() => {
+    if (!activo) return;
+    const f = () => setVer((v) => v + 1);
+    const cargar = () => document.visibilityState === "visible" && mjCargarSuspendidos();
+    window.addEventListener("mj-suspendidos", f);
+    window.addEventListener("mj-bloqueo-manual", cargar);
+    document.addEventListener("visibilitychange", cargar);
+    const t = setInterval(cargar, 3 * 60 * 1000);
+    return () => {
+      window.removeEventListener("mj-suspendidos", f);
+      window.removeEventListener("mj-bloqueo-manual", cargar);
+      document.removeEventListener("visibilitychange", cargar);
+      clearInterval(t);
+    };
+  }, [activo]);
+  return ver;
+}
+// Sesión del admin: mantiene al día la lista de suspendidos automáticos
+function SincronizarSuspendidos({ members, asistencia, eventosDb }) {
+  const [tick, setTick] = useState(0);
+  const todos = useRef(members);
+  todos.current = members;
+  useEffect(() => {
+    const f = () => setTick((t) => t + 1);
+    window.addEventListener("mj-accesos-cambio", f);
+    const t = setInterval(f, 10 * 60 * 1000);
+    return () => {
+      window.removeEventListener("mj-accesos-cambio", f);
+      clearInterval(t);
+    };
+  }, []);
+  useEffect(() => {
+    let vivo = true;
+    (async () => {
+      const d = await mjDatosAcceso();
+      if (!vivo || !d || !todos.current.length || !(await mjCargarSuspendidos()) || !vivo) return;
+      const misas = mjConsolidarAsistencia(asistencia, mjMapaEventos(eventosDb));
+      const ids = todos.current
+        .filter((m) => (m.acceso || "aprobado") === "aprobado" && mjEstadoAcceso(m, d, misas, asistencia, eventosDb).motivos.some((x) => x.tipo !== "manual"))
+        .map((m) => String(m.id))
+        .sort();
+      if (ids.join() === Object.keys(_mjSusp.auto).sort().join()) return;
+      if (await setConfig(MJ_SUSP_AUTO, JSON.stringify({ ids, en: new Date().toISOString() }))) await mjCargarSuspendidos();
+    })().catch(() => {});
+    return () => {
+      vivo = false;
+    };
+  }, [asistencia, eventosDb, tick]);
+  return null;
 }
 // Integrantes cuyo cumpleaños se muestra: sin los suspendidos por el admin ni los dados de baja.
 // null mientras no se sepa quién está suspendido, para no mostrar a alguien que no corresponde.
@@ -40521,6 +40617,7 @@ function Asistencia({ asistencia, members, eventosDb, pautas, user, onReload }) 
     const ultima = conFecha.length ? conFecha[0].fecha : mjHoyISO();
     const ok = await setConfig(`acceso_desbloqueo_${m.id}`, JSON.stringify({ hasta: ultima, en: new Date().toISOString() }));
     if (!ok) alert("No se pudo desbloquear. Intenta de nuevo.");
+    window.dispatchEvent(new Event("mj-accesos-cambio"));
     await recargarDesbloqueos();
   };
   const bloqueados = isAdmin && desbloqueos ? integrantes.filter((m) => rachaDe(m) >= MJ_BLOQUEO_AUSENCIAS) : [];
@@ -42115,7 +42212,7 @@ function FotoCredencialPedido({ user, listo, onSalir }) {
             <h3>{actual ? "Tu credencial del coro" : "Sube tu foto para la credencial del coro"}</h3>
             <p>{actual ? "Así quedará. Si quieres, puedes cambiar la foto." : "De frente, con buena luz, fondo claro y sin lentes de sol ni gorro."}</p>
             {obligatoria && <p style={{ fontWeight: 700, color: "#0f1b2d" }}>Para entrar al portal necesitas subir tu foto.</p>}
-            {!actual && <p style={{ fontSize: 12.5 }}>El QR de la credencial mostrará tu nombre, foto, cuerda y RUT, para acreditarnos ante autoridades.</p>}
+            {!actual && <p style={{ fontSize: 12.5 }}>El QR de la credencial mostrará tu nombre, foto, cuerda y RUT, para acreditarnos ante autoridades. Los demás integrantes verán tu foto, nombre y cuerda en «Nuestro Coro».</p>}
             <FotoCredencialEditor
               m={user}
               anterior={actual}
@@ -42573,6 +42670,96 @@ function AdminCredenciales({ members }) {
   );
 }
 
+// ── Nuestro Coro: para que los integrantes se conozcan. Solo foto, nombre y cuerda (sin QR, RUT ni correo) ──
+const NC_CSS = `
+.nc{max-width:980px;font-family:var(--font-sans);color:#0f1b2d}
+.nc h2{font-size:28px;font-weight:800;letter-spacing:-.03em;margin:4px 0 0;line-height:1.1}
+.nc-k{font-size:10.5px;font-weight:800;letter-spacing:.22em;text-transform:uppercase;color:#8a96a8}
+.nc-s{font-size:13px;color:#6b7a90;margin-top:5px}
+.nc-chips{display:flex;gap:7px;overflow-x:auto;scrollbar-width:none;margin:16px 0}
+.nc-chips::-webkit-scrollbar{display:none}
+.nc-chips button{flex-shrink:0;min-height:40px;border:1px solid #e3e9f2;background:#fff;border-radius:999px;padding:0 15px;font:inherit;font-size:13px;font-weight:700;color:#5b6779;cursor:pointer}
+.nc-chips button.on{background:#1e3a5f;border-color:#1e3a5f;color:#fff}
+.nc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:18px 12px}
+@media(min-width:700px){.nc-grid{grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:22px 16px}}
+.nc-grid button{border:none;background:none;padding:0;font:inherit;color:inherit;text-align:left;cursor:pointer;min-width:0}
+.nc-f{display:flex;align-items:center;justify-content:center;width:100%;aspect-ratio:3/4;border-radius:16px;overflow:hidden;background:#e6ebf2;color:#8a96a8;font-size:26px;font-weight:800;box-shadow:0 1px 2px rgba(15,39,68,.06),0 8px 20px rgba(15,39,68,.08)}
+.nc-f img{width:100%;height:100%;object-fit:cover;display:block}
+.nc-grid b{display:block;font-size:13.5px;font-weight:800;letter-spacing:-.01em;line-height:1.2;margin-top:8px;overflow-wrap:anywhere}
+.nc-grid small{display:block;font-size:12px;font-weight:600;color:#94703c;margin-top:2px}
+.nc-ver{position:fixed;inset:0;z-index:9200;background:rgba(15,27,45,.6);display:flex;align-items:center;justify-content:center;padding:20px;font-family:var(--font-sans)}
+.nc-ver>div{width:min(340px,100%,calc((100dvh - 210px)*.75));min-width:220px;background:#fff;border-radius:24px;overflow:hidden;color:#0f1b2d}
+.nc-ver .nc-f{border-radius:0;box-shadow:none;font-size:56px}
+.nc-ver .nc-d{padding:16px 20px 18px}
+.nc-ver b{display:block;font-size:20px;font-weight:800;letter-spacing:-.02em;line-height:1.2}
+.nc-ver small{display:block;font-size:14px;font-weight:700;color:#94703c;margin-top:3px}
+.nc-ver button{width:100%;height:46px;margin-top:14px;border:1px solid #e3e9f2;border-radius:13px;background:#fff;color:#1e3a5f;font:inherit;font-size:14.5px;font-weight:800;cursor:pointer}
+`;
+function NuestroCoro({ members }) {
+  const [fotos, setFotos] = useState(undefined); // undefined: cargando · null: no se pudo leer
+  const [cuerda, setCuerda] = useState("");
+  const [ver, setVer] = useState(null);
+  const cargar = useCallback(() => crCargar().then((d) => setFotos(d ? d.fotos : null)).catch(() => setFotos(null)), []);
+  useEffect(() => {
+    cargar();
+    window.addEventListener("mj-credencial-cambio", cargar);
+    return () => window.removeEventListener("mj-credencial-cambio", cargar);
+  }, [cargar]);
+  const lista = (members || [])
+    .filter((m) => crPideFoto(m) && !mjSuspendido(m))
+    .sort((a, b) => (esDirectorCoro(b) ? 1 : 0) - (esDirectorCoro(a) ? 1 : 0) || mjNombreApellido(a.nombre).localeCompare(mjNombreApellido(b.nombre), "es"));
+  const voz = (m) => (esCuerdaContador(m) ? (m.cuerda_vocal || "").trim() : mjCuerdaMostrar(m));
+  const grupos = [["Soprano", "Sopranos"], ["Contralto", "Contraltos"], ["Tenor", "Tenores"], ["Bajo", "Bajos"], ["Instrumentos", "Instrumentos"]].filter(([c]) => lista.some((m) => voz(m) === c));
+  const visibles = cuerda ? lista.filter((m) => voz(m) === cuerda) : lista;
+  const foto = (m) => {
+    const f = fotos && fotos[String(m.id)];
+    return <span className="nc-f">{f ? <img src={f.url} alt={`Foto de ${mjNombreApellido(m.nombre)}`} loading="lazy" /> : ini(mjNombreApellido(m.nombre) || "?")}</span>;
+  };
+  return (
+    <div className="nc">
+      <style>{NC_CSS}</style>
+      <div className="nc-k">Coro Misioneros de Jesús</div>
+      <h2>Nuestro Coro</h2>
+      <div className="nc-s">Conoce a quienes sirven contigo. Somos {lista.length}.</div>
+      <div className="nc-chips">
+        {[["", "Todos"], ...grupos].map(([id, t]) => (
+          <button key={id} type="button" className={cuerda === id ? "on" : ""} aria-pressed={cuerda === id} onClick={() => setCuerda(id)}>{t}</button>
+        ))}
+      </div>
+      {fotos === undefined ? (
+        <Spinner />
+      ) : (
+        <>
+          {fotos === null && <div className="nc-s" role="status" style={{ marginBottom: 14 }}>No se pudieron cargar las fotos. Revisa tu conexión.</div>}
+          <div className="nc-grid">
+            {visibles.map((m) => (
+              <button key={m.id} type="button" onClick={() => setVer(m)}>
+                {foto(m)}
+                <b>{mjNombreApellido(m.nombre)}</b>
+                <small>{crRol(m)}</small>
+              </button>
+            ))}
+          </div>
+        </>
+      )}
+      {ver &&
+        createPortal(
+          <div className="nc-ver" onClick={() => setVer(null)}>
+            <div role="dialog" aria-modal="true" aria-label={ver.nombre} onClick={(e) => e.stopPropagation()}>
+              {foto(ver)}
+              <div className="nc-d">
+                <b>{mjNombreApellido(ver.nombre)}</b>
+                <small>{crRol(ver)}</small>
+                <button type="button" onClick={() => setVer(null)}>Cerrar</button>
+              </div>
+            </div>
+          </div>,
+          document.body
+        )}
+    </div>
+  );
+}
+
 // ── Módulo Integrantes: todo lo de las personas del coro en un solo lugar (solo admin) ──
 const GI_TABS = [
   ["lista", "Integrantes", "Acceso al portal, pausas y bajas"],
@@ -42582,7 +42769,7 @@ const GI_TABS = [
   ["datos", "Datos", "Nombre, correo, cuerda y rol de cada uno"],
   ["claves", "Contraseñas", "Asigna una contraseña nueva"],
 ];
-function GestionIntegrantes({ members, asistencia, eventosDb, pautas, user, onReload }) {
+function GestionIntegrantes({ members, todos, asistencia, eventosDb, pautas, user, onReload }) {
   const [tab, setTab] = useState("lista");
   const [foco, setFoco] = useState(null); // { id } | { nuevo: true }
   const ir = (t, f = null) => {
@@ -42615,7 +42802,7 @@ function GestionIntegrantes({ members, asistencia, eventosDb, pautas, user, onRe
         <Card style={{ padding: "18px 16px", borderRadius: 20 }}>
           {tab === "lista" && (
             <AdminAccesos
-              members={members}
+              members={todos}
               asistencia={asistencia}
               eventosDb={eventosDb}
               onReload={onReload}
@@ -42626,14 +42813,69 @@ function GestionIntegrantes({ members, asistencia, eventosDb, pautas, user, onRe
           )}
           {tab === "historial" && <AdminHistorialAsistencia members={members} />}
           {tab === "credenciales" && <AdminCredenciales members={members} />}
-          {tab === "datos" && <AdminIntegrantes members={members} onReload={onReload} foco={foco} />}
-          {tab === "claves" && <AdminCuentas members={members} foco={foco} />}
+          {tab === "datos" && <AdminIntegrantes members={todos} onReload={onReload} foco={foco} />}
+          {tab === "claves" && <AdminCuentas members={todos} foco={foco} />}
         </Card>
       )}
     </div>
   );
 }
 
+// Lo necesario para saber quién está suspendido. null si algo no se pudo leer: marcaría "con acceso" a quien no lo tiene
+async function mjDatosAcceso() {
+  const anio = new Date().getFullYear();
+  const anioFirma = rsAnioFirma();
+  const [manual, desb, desbConv, conv, rBloq, rFirma] = await Promise.all([
+    mjCargarBloqueosManuales(),
+    mjCargarDesbloqueos(),
+    mjCargarDesbloqueosConv(),
+    mjCargarConvocatorias().catch(() => null),
+    rsCargar(anio),
+    anioFirma !== anio ? rsCargar(anioFirma) : Promise.resolve({}),
+    mjCargarIngresos(),
+    mjCargarAsisSemana(),
+    mjGcalHistorial().catch(() => null),
+  ]);
+  return manual && desb && desbConv && conv && rBloq && rFirma ? { manual, desb, desbConv, conv, rBloq, rFirma } : null;
+}
+// Mismas reglas que ve el integrante al entrar (BloqueoManual, ControlAccesoAsistencia y RenovacionServicioIntegrante)
+function mjEstadoAcceso(m, d, misas, asistencia, eventosDb) {
+  const anio = new Date().getFullYear();
+  const anioFirma = rsAnioFirma();
+  const id = String(m.id);
+  if (esCuerdaAdmin(m)) return { admin: true, motivos: [] };
+  const motivos = [];
+  let info = "";
+  if (m.activo === false) return { baja: true, motivos };
+  const pausa = mjPausaDe(id);
+  if (pausa)
+    info = `En pausa desde el ${rsFmt(pausa.desde + "T12:00:00").split(" · ")[0]}${pausa.regreso ? (pausa.regreso <= mjHoyISO() ? ". Ya pasó su fecha de regreso" : `. Vuelve aprox. el ${rsFmt(pausa.regreso + "T12:00:00").split(" · ")[0]}`) : ""}`;
+  if (d.manual[id]) {
+    const f = d.manual[id].en ? rsFmt(d.manual[id].en).split(" · ")[0] : "";
+    motivos.push({ tipo: "manual", t: `Suspendido por ti${f ? ` el ${f}` : ""}`, al: "Se quita la suspensión que pusiste y vuelve a contar desde hoy. Lo que pasó mientras estuvo suspendido no le suma ausencias." });
+  }
+  if (!mjExentoBloqueo(m)) {
+    const ra = mjRachaAusencias(misas, id, (d.desb[id] || {}).hasta);
+    if (ra >= MJ_BLOQUEO_AUSENCIAS) motivos.push({ tipo: "ausencias", t: `${ra} ausencias seguidas`, al: "Sus ausencias seguidas vuelven a contar desde cero." });
+    const rc = mjRachaSinResponder(d.conv, misas, id, (d.desbConv[id] || {}).hasta);
+    if (rc >= MJ_BLOQUEO_SIN_RESPUESTA) motivos.push({ tipo: "conv", t: `No respondió ${rc} convocatorias`, al: "Sus convocatorias sin responder vuelven a contar desde cero." });
+  }
+  if (!rsExento(m)) {
+    const b = d.rBloq;
+    if (b.campana && !(b.resp[id] && b.resp[id].r === "si") && !b.desbloqueados[id])
+      motivos.push({ tipo: "renov", t: b.resp[id] ? `No renovó su servicio ${anio}` : `No firmó la renovación ${anio}`, al: `Entra sin haber firmado la renovación ${anio}.` });
+    const f = d.rFirma;
+    if (f.campana && !f.resp[id]) {
+      const pct = rsPctAsistencia(asistencia, eventosDb, m, null);
+      const baja = pct != null && pct < RS_ASIST_MINIMA && !f.habilitados[id];
+      const al = `Al entrar deberá firmar la Renovación de Servicio ${anioFirma} para usar el portal.`;
+      if (rsPlazoVencido(anioFirma) && !f.tarde[id]) motivos.push({ tipo: "firma", t: `No respondió la renovación ${anioFirma}`, al });
+      else if ((f.campana.abierta || f.tarde[id]) && baja) motivos.push({ tipo: "firma", t: `Asistencia ${pct}%: debe conversar contigo para renovar`, al });
+      else if (f.campana.abierta || f.tarde[id]) info = `Debe firmar la renovación ${anioFirma} al entrar`;
+    } else if (f.campana && f.resp[id].r === "no" && !f.desbloqueados[id]) info = `No renueva: pierde el acceso el 1 de enero de ${anioFirma}`;
+  }
+  return { motivos, info, pausa };
+}
 function AdminAccesos({ members, asistencia, eventosDb, onReload, onNuevo, onDatos, onClave }) {
   useIngresosMJ();
   const asisVer = useAsisSemanaVer();
@@ -42648,62 +42890,16 @@ function AdminAccesos({ members, asistencia, eventosDb, onReload, onNuevo, onDat
   const anio = new Date().getFullYear();
   const anioFirma = rsAnioFirma();
   const cargar = useCallback(async () => {
-    const [manual, desb, desbConv, conv, rBloq, rFirma] = await Promise.all([
-      mjCargarBloqueosManuales(),
-      mjCargarDesbloqueos(),
-      mjCargarDesbloqueosConv(),
-      mjCargarConvocatorias().catch(() => null),
-      rsCargar(anio),
-      anioFirma !== anio ? rsCargar(anioFirma) : Promise.resolve({}),
-      mjCargarIngresos(),
-      mjCargarAsisSemana(),
-      mjGcalHistorial().catch(() => null),
-    ]);
+    const x = await mjDatosAcceso();
     setGcal(true);
-    // Si algo no se pudo leer no se muestra la lista: marcaría "con acceso" a quien no lo tiene
-    setD(manual && desb && desbConv && conv && rBloq && rFirma ? { manual, desb, desbConv, conv, rBloq, rFirma } : null);
-  }, [anio, anioFirma]);
+    setD(x);
+  }, []);
   useEffect(() => {
     cargar().catch(() => setD(null));
   }, [cargar]);
   const misas = useMemo(() => mjConsolidarAsistencia(asistencia, mjMapaEventos(eventosDb)), [asistencia, eventosDb, gcal, asisVer]);
 
-  // Mismas reglas que ve el integrante al entrar (BloqueoManual, ControlAccesoAsistencia y RenovacionServicioIntegrante)
-  const estadoDe = (m) => {
-    const id = String(m.id);
-    if (esCuerdaAdmin(m)) return { admin: true, motivos: [] };
-    const motivos = [];
-    let info = "";
-    if (m.activo === false) return { baja: true, motivos };
-    const pausa = mjPausaDe(id);
-    if (pausa)
-      info = `En pausa desde el ${rsFmt(pausa.desde + "T12:00:00").split(" · ")[0]}${pausa.regreso ? (pausa.regreso <= mjHoyISO() ? ". Ya pasó su fecha de regreso" : `. Vuelve aprox. el ${rsFmt(pausa.regreso + "T12:00:00").split(" · ")[0]}`) : ""}`;
-    if (d.manual[id]) {
-      const f = d.manual[id].en ? rsFmt(d.manual[id].en).split(" · ")[0] : "";
-      motivos.push({ tipo: "manual", t: `Suspendido por ti${f ? ` el ${f}` : ""}`, al: "Se quita la suspensión que pusiste." });
-    }
-    if (!mjExentoBloqueo(m)) {
-      const ra = mjRachaAusencias(misas, id, (d.desb[id] || {}).hasta);
-      if (ra >= MJ_BLOQUEO_AUSENCIAS) motivos.push({ tipo: "ausencias", t: `${ra} ausencias seguidas`, al: "Sus ausencias seguidas vuelven a contar desde cero." });
-      const rc = mjRachaSinResponder(d.conv, misas, id, (d.desbConv[id] || {}).hasta);
-      if (rc >= MJ_BLOQUEO_SIN_RESPUESTA) motivos.push({ tipo: "conv", t: `No respondió ${rc} convocatorias`, al: "Sus convocatorias sin responder vuelven a contar desde cero." });
-    }
-    if (!rsExento(m)) {
-      const b = d.rBloq;
-      if (b.campana && !(b.resp[id] && b.resp[id].r === "si") && !b.desbloqueados[id])
-        motivos.push({ tipo: "renov", t: b.resp[id] ? `No renovó su servicio ${anio}` : `No firmó la renovación ${anio}`, al: `Entra sin haber firmado la renovación ${anio}.` });
-      const f = d.rFirma;
-      if (f.campana && !f.resp[id]) {
-        const pct = rsPctAsistencia(asistencia, eventosDb, m, null);
-        const baja = pct != null && pct < RS_ASIST_MINIMA && !f.habilitados[id];
-        const al = `Al entrar deberá firmar la Renovación de Servicio ${anioFirma} para usar el portal.`;
-        if (rsPlazoVencido(anioFirma) && !f.tarde[id]) motivos.push({ tipo: "firma", t: `No respondió la renovación ${anioFirma}`, al });
-        else if ((f.campana.abierta || f.tarde[id]) && baja) motivos.push({ tipo: "firma", t: `Asistencia ${pct}%: debe conversar contigo para renovar`, al });
-        else if (f.campana.abierta || f.tarde[id]) info = `Debe firmar la renovación ${anioFirma} al entrar`;
-      } else if (f.campana && f.resp[id].r === "no" && !f.desbloqueados[id]) info = `No renueva: pierde el acceso el 1 de enero de ${anioFirma}`;
-    }
-    return { motivos, info, pausa };
-  };
+  const estadoDe = (m) => mjEstadoAcceso(m, d, misas, asistencia, eventosDb);
 
   const avisar = (t, error) => {
     setMsg({ t, error });
@@ -42715,7 +42911,15 @@ function AdminAccesos({ members, asistencia, eventosDb, onReload, onNuevo, onDat
     let ok = true;
     for (const { tipo } of motivos) {
       let r = true;
-      if (tipo === "manual") r = await mjSetBloqueoManual(id, false);
+      if (tipo === "manual") {
+        // Lo que pasó mientras estuvo suspendido no le cuenta: queda como un período cerrado, igual que una pausa
+        const p = (_mjPausas && _mjPausas[id]) || {};
+        const b = d.manual[id];
+        const desde = b && b.en ? new Date(b.en).toLocaleDateString("en-CA", { timeZone: "America/Santiago" }) : "";
+        const hoy = mjHoyISO();
+        if (desde && desde < hoy) r = await guardarPausa(id, { desde: p.desde || "", regreso: p.regreso || "", hist: [...(p.hist || []), { desde, hasta: hoy }] });
+        if (r) r = await mjSetBloqueoManual(id, false);
+      }
       else if (tipo === "ausencias") {
         const hoy = mjHoyISO();
         const ultima = misas.map((x) => x.fecha).filter((f) => f && f <= hoy).sort().pop() || hoy;
@@ -42742,6 +42946,7 @@ function AdminAccesos({ members, asistencia, eventosDb, onReload, onNuevo, onDat
       ok = (await accion()) !== false;
     } catch (e) {}
     await cargar().catch(() => setD(null));
+    window.dispatchEvent(new Event("mj-accesos-cambio"));
     if (conRecarga && onReload) await onReload();
     setGuardando(false);
     setDlg(null);
@@ -42934,7 +43139,7 @@ function AdminAccesos({ members, asistencia, eventosDb, onReload, onNuevo, onDat
                   ) : (
                     <>
                       <h3>¿Suspender a {sel.m.nombre}?</h3>
-                      <p>No podrá usar el portal y al entrar verá que debe conversar con el Director del Coro. No se le envía ningún aviso, y sigue contando en asistencia y convocatorias.</p>
+                      <p>No podrá usar el portal y al entrar verá que debe conversar con el Director del Coro. No se le envía ningún aviso. Mientras esté suspendido no se cuenta en ninguna sección: asistencia, convocatorias, pautas, cumpleaños ni «Nuestro Coro».</p>
                     </>
                   )}
                   <button className={"pri" + (sel.est.motivos.length ? "" : " rojo")} disabled={guardando} onClick={() => aplicar(sel.m, sel.est)}>
@@ -48298,6 +48503,7 @@ function AdminConvocatorias({ members, pautas, asistencia, eventosDb }) {
   const desbloquearConv = async (m) => {
     const ok = await setConfig(`conv_desbloqueo_${m.id}`, JSON.stringify({ hasta: mjHoyISO(), en: new Date().toISOString() }));
     if (!ok) alert("No se pudo desbloquear. Intenta de nuevo.");
+    window.dispatchEvent(new Event("mj-accesos-cambio"));
     await recargar();
   };
   const agregar = async (c, m, r = "si") => {
@@ -48535,12 +48741,13 @@ function mjEsListaPublica() {
 }
 async function mjIntegrantesPublico() {
   const url = `${SUPABASE_URL}/rest/v1/integrantes?select=id,nombre,cuerda,cuerda_vocal,activo,acceso&order=nombre.asc`;
+  await mjCargarSuspendidos();
   for (const t of [_authToken, SUPABASE_SERVICE_KEY, SUPABASE_KEY].filter((v, i, ar) => v && ar.indexOf(v) === i)) {
     try {
       const r = await fetch(url, { headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${t}` } });
       if (!r.ok) continue;
       const rows = await r.json();
-      if (Array.isArray(rows)) return rows;
+      if (Array.isArray(rows)) return rows.filter((m) => !mjSuspendido(m));
     } catch (e) {}
   }
   return null;
@@ -48780,10 +48987,11 @@ async function mjDatosAsistenciaPublica() {
     mjGcalHistorial().catch(() => {}),
     mjCargarIngresos(true).catch(() => {}),
     mjCargarAsisSemana(true).catch(() => {}),
+    mjCargarSuspendidos(),
   ]);
   const misas = mjConsolidarAsistencia(rows, mjMapaEventos(evDb)).filter((x) => x.fecha);
   const lista = mjIntegrantesAsistencia(ms)
-    .filter((m) => m.activo !== false)
+    .filter((m) => m.activo !== false && !mjSuspendido(m))
     .map((m) => ({ m, st: mjStatsAsistencia(misas, m.id, !!m.asistencia_especial, m) }))
     .sort((a, b) => mjNombreApellido(a.m.nombre).localeCompare(mjNombreApellido(b.m.nombre), "es"));
   return { lista, nMisas: misas.length };
@@ -49954,7 +50162,8 @@ function TabCuotas({ members, cuotas, pagos, miembrosEnCuotas, reload, user }) {
   const cuotaMes = cuotas.find((c) => c.mes === mesSeleccionado);
   const pagosMes = pagos.filter((p) => p.mes === mesSeleccionado);
 
-  const pagaron = new Set(pagosMes.map((p) => p.integrante_id));
+  const idsActivos = new Set(miembrosActivos.map((m) => m.id));
+  const pagaron = new Set(pagosMes.map((p) => p.integrante_id).filter((id) => idsActivos.has(id)));
   const totalEsperado = miembrosActivos.reduce(
     (s, m) => s + montoParaMiembro(m),
     0
@@ -52377,7 +52586,7 @@ function TabActividades({ actividades, gastos, members, pagos, reload }) {
             ) : (
               <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
                 {pagosAct.map((p) => {
-                  const m = members.find((x) => x.id === p.integrante_id);
+                  const m = members.find((x) => x.id === p.integrante_id) || _mjMiembrosTodos.find((x) => x.id === p.integrante_id); // un pago ya hecho conserva su nombre
                   return (
                     <div
                       key={p.id}
@@ -55803,6 +56012,7 @@ function AdminRenovaciones({ members, asistencia, eventosDb }) {
     if (vencido) await rsGuardar(`renov_tarde_${anio}_${m.id}`, { en }); // fuera de plazo: también puede responder
     sendPushToUsers([String(m.id)], `Renovación de Servicio ${anio}`, "Ya puedes firmar tu Renovación de Servicio en el portal del coro.");
     await recargar();
+    window.dispatchEvent(new Event("mj-accesos-cambio"));
     setProc("");
   };
   const permitirTarde = async (m) => {
@@ -55811,6 +56021,7 @@ function AdminRenovaciones({ members, asistencia, eventosDb }) {
     await rsGuardar(`renov_tarde_${anio}_${m.id}`, { en: new Date().toISOString() });
     sendPushToUsers([String(m.id)], `Renovación de Servicio ${anio}`, "Ya puedes responder tu Renovación de Servicio en el portal del coro.");
     await recargar();
+    window.dispatchEvent(new Event("mj-accesos-cambio"));
     setProc("");
   };
   const desbloquear = async (m) => {
@@ -55818,6 +56029,7 @@ function AdminRenovaciones({ members, asistencia, eventosDb }) {
     setProc("d" + m.id);
     await rsGuardar(`renov_desbloqueo_${anio}_${m.id}`, { en: new Date().toISOString() });
     await recargar();
+    window.dispatchEvent(new Event("mj-accesos-cambio"));
     setProc("");
   };
   const anularRespuesta = async (m) => {
@@ -55825,6 +56037,7 @@ function AdminRenovaciones({ members, asistencia, eventosDb }) {
     setProc("a" + m.id);
     await rsBorrar(`renov_${anio}_${m.id}`);
     await recargar();
+    window.dispatchEvent(new Event("mj-accesos-cambio"));
     setProc("");
   };
 

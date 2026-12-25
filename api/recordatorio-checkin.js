@@ -15,6 +15,8 @@
 //   /api/recordatorio-checkin          → programa los de hoy
 //   /api/recordatorio-checkin?dry=1    → solo muestra qué haría
 
+import { leerSuspendidos } from "./_pausas.js";
+
 export const SB_URL = "https://ttbipbhfswcwwgcwaist.supabase.co";
 export const SB_KEY = process.env.SUPABASE_SERVICE_KEY || "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InR0YmlwYmhmc3djd3dnY3dhaXN0Iiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc3OTA1MDExNiwiZXhwIjoyMDk0NjI2MTE2fQ.brVGJoNX6dBEC7Z6wQIQ4RxrqrxkGt7EFkAjpZmqCMs";
 const APP_ID = process.env.ONESIGNAL_APP_ID || "6a0eb997-07a6-4de5-b4dd-98fc75a4a3ab";
@@ -123,9 +125,10 @@ export async function programarRecordatoriosCheckin({ dry = false, soloMid = nul
     if (v && v.r) resp[r.key.slice(("misaresp_" + hoy + "_").length)] = v.r;
   }
 
-  const miembros = ((await sb("integrantes?select=id,cuerda,acceso,asistencia_especial&acceso=eq.aprobado")) || []).filter(
+  const suspendidos = await leerSuspendidos(sb);
+  const miembros = ((await sb("integrantes?select=id,cuerda,acceso,activo,asistencia_especial&acceso=eq.aprobado")) || []).filter(
     // Participantes Ocasionales (★ Flexible): quedan presentes automáticamente, no hacen Check in
-    (m) => m.cuerda && m.cuerda.trim() !== "" && m.cuerda !== "Admin" && m.cuerda !== "Músico" && m.cuerda !== "Invitado" && !m.asistencia_especial
+    (m) => m.cuerda && m.cuerda.trim() !== "" && m.cuerda !== "Admin" && m.cuerda !== "Músico" && m.cuerda !== "Invitado" && m.activo !== false && !suspendidos.has(String(m.id)) && !m.asistencia_especial
   );
   // Misa de semana sin «Tomar asistencia»: nadie recibe el aviso y se cancela lo ya programado
   const original = pautas.find((p) => p.id === pauta.id) || pauta;
