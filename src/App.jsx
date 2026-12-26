@@ -12316,6 +12316,7 @@ function CancioneroDigital({ onSalir }) {
   const ACC = "#2f5d9a";
   const MUTED = "#6b7686";
   const LINE = "#e6ebf2";
+  const ORO = "#b08d4c";
   const [items, setItems] = useState(() => {
     try {
       const c = JSON.parse(localStorage.getItem("cd_lista_v1") || "null");
@@ -12381,135 +12382,232 @@ function CancioneroDigital({ onSalir }) {
   const nq = cdNorm(q);
   const filtrados = items.filter((c) => (!nq || cdNorm(c.nombre).includes(nq)) && (!letra || primeraLetra(c.nombre) === letra));
 
-  const tonoTxt = semis === 0 ? "Original" : (semis > 0 ? "+" : "") + semis;
-  const nuevoPrimero = info && info.primero ? cdTransponerToken(info.primero, semis) : null;
-  const paso = { width: 38, height: 38, borderRadius: 10, border: "none", background: "#fff", color: INK, fontSize: 20, fontWeight: 600, cursor: "pointer", fontFamily: "inherit", display: "flex", alignItems: "center", justifyContent: "center", boxShadow: "0 1px 2px rgba(15,27,45,.12)" };
+  // Con «Todos» y sin búsqueda, la lista va separada por letra
+  const visibles = filtrados.slice(0, lim);
+  const grupos = [];
+  visibles.forEach((x) => {
+    const l = nq ? "" : primeraLetra(x.nombre);
+    const g = grupos[grupos.length - 1];
+    if (g && g.l === l) g.cantos.push(x);
+    else grupos.push({ l, cantos: [x] });
+  });
+  // «Cantad con gozo (Adviento)» → título + detalle
+  const partes = (nombre) => {
+    const m = String(nombre || "").match(/^(.+?)\s*\(([^()]*[a-záéíóúñ]{3}[^()]*)\)\s*\.?$/i);
+    return m ? { t: m[1], d: m[2].trim().replace(/^./, (x) => x.toUpperCase()) } : { t: nombre, d: "" };
+  };
+  const selP = sel ? partes(sel.nombre) : null;
 
-  const barra = (
-    <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap", padding: "10px 12px", borderBottom: "1px solid " + LINE, background: "#fafbfd" }}>
-      <span style={{ fontSize: 11, fontWeight: 800, letterSpacing: "0.1em", textTransform: "uppercase", color: MUTED }}>Tono</span>
-      <div style={{ display: "flex", alignItems: "center", gap: 4, padding: 4, background: "#eef1f6", borderRadius: 13 }}>
-        <button style={paso} onClick={() => cambiarTono(semis - 1)} aria-label="Bajar medio tono">−</button>
-        <span style={{ minWidth: 72, textAlign: "center", fontSize: 14, fontWeight: 800, color: semis === 0 ? INK : ACC }}>{tonoTxt}</span>
-        <button style={paso} onClick={() => cambiarTono(semis + 1)} aria-label="Subir medio tono">+</button>
-      </div>
-      {semis !== 0 && (
-        <button onClick={() => cambiarTono(0)} style={{ border: "none", background: "none", color: ACC, fontWeight: 700, fontSize: 12.5, cursor: "pointer", fontFamily: "inherit", padding: "6px 2px" }}>Original</button>
-      )}
-      <span style={{ marginLeft: "auto", fontSize: 12, color: MUTED, fontWeight: 600 }}>
-        {info === null ? "" : info.n === 0 ? "Sin acordes transponibles en esta hoja" : nuevoPrimero && semis !== 0 ? `${info.primero} → ${nuevoPrimero}` : info.primero ? `Empieza en ${info.primero}` : ""}
-      </span>
-    </div>
+  const tonoTxt = semis === 0 ? "Original" : `${semis > 0 ? "+" : "−"}${Math.abs(semis)} ${Math.abs(semis) === 1 ? "semitono" : "semitonos"}`;
+  const nuevoPrimero = info && info.primero ? cdTransponerToken(info.primero, semis) : null;
+  const flecha = (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m14.5 5-7 7 7 7" /></svg>
   );
 
-  const btnVolver = { display: "inline-flex", alignItems: "center", gap: 6, border: "1px solid " + LINE, background: "#fff", color: INK, borderRadius: 999, padding: "8px 14px 8px 11px", fontSize: 13.5, fontWeight: 700, cursor: "pointer", fontFamily: "inherit", boxShadow: "0 1px 2px rgba(15,27,45,.06)" };
+  const barra = (
+    <div className="cd-tono">
+      <div style={{ flex: 1, minWidth: 0 }}>
+        <div className="cd-k">Tono</div>
+        <div className="cd-tono-v">
+          {nuevoPrimero && semis !== 0 ? (
+            <>
+              <span style={{ color: MUTED, fontWeight: 600 }}>{info.primero}</span>
+              <span style={{ color: ORO, margin: "0 7px" }}>→</span>
+              {nuevoPrimero}
+            </>
+          ) : info && info.primero ? (
+            info.primero
+          ) : (
+            tonoTxt
+          )}
+          <span className="cd-tono-d">{info && info.n === 0 ? "Sin acordes transponibles en esta hoja" : info && info.primero ? (semis === 0 ? "Tono original" : tonoTxt) : ""}</span>
+        </div>
+      </div>
+      {semis !== 0 && <button className="cd-orig" onClick={() => cambiarTono(0)}>Original</button>}
+      <div className="cd-paso">
+        <button onClick={() => cambiarTono(semis - 1)} aria-label="Bajar medio tono">−</button>
+        <i />
+        <button onClick={() => cambiarTono(semis + 1)} aria-label="Subir medio tono">+</button>
+      </div>
+    </div>
+  );
 
   return (
     <div className={"cd-root" + (sel ? " cd-song" : "")} style={{ fontFamily: "var(--font-sans)", color: INK }}>
       <style>{`
-        .cd-wrap{display:grid;grid-template-columns:minmax(310px,390px) minmax(0,1fr);gap:20px;align-items:start}
-        .cd-lista{background:#fff;border:1px solid ${LINE};border-radius:20px;overflow:hidden;box-shadow:0 1px 2px rgba(15,27,45,.04),0 16px 40px -28px rgba(15,27,45,.25);position:sticky;top:12px}
-        .cd-scroll{max-height:calc(100vh - 230px);min-height:320px;overflow:auto}
-        .cd-fila{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:none;border:none;border-left:3px solid transparent;border-top:1px solid #f0f3f8;padding:14px 16px 14px 15px;cursor:pointer;font-family:inherit;transition:background .12s}
-        .cd-fila:hover{background:#f5f8fc}
-        .cd-fila.on{background:#ecf2fb;border-left-color:${ACC}}
-        .cd-fila:active{background:#e4edf9}
-        .cd-chips{display:flex;gap:6px;flex-wrap:wrap}
-        .cd-solo-movil{display:none}
+        .cd-root button{color:${INK};font-family:inherit;-webkit-appearance:none;appearance:none;touch-action:manipulation}
+        .cd-k{font-size:10.5px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:${ORO}}
+        .cd-wrap{display:grid;grid-template-columns:minmax(320px,400px) minmax(0,1fr);gap:24px;align-items:start}
+        .cd-cabecera{position:relative;margin-bottom:18px}
+        .cd-tit{font-size:32px;font-weight:800;letter-spacing:-.04em;line-height:1.08;margin-top:5px}
+        .cd-sub{font-size:14px;color:${MUTED};margin-top:7px}
+        .cd-penta{position:absolute;right:0;bottom:-6px;width:min(44%,340px);height:auto;pointer-events:none}
+        .cd-lista{position:sticky;top:12px}
+        .cd-filtros{padding-bottom:14px}
+        .cd-busca{display:flex;align-items:center;gap:11px;height:50px;padding:0 16px;background:#fff;border:1px solid ${LINE};border-radius:16px;box-shadow:0 1px 2px rgba(15,27,45,.04),0 10px 24px -18px rgba(15,27,45,.28);transition:border-color .15s}
+        .cd-busca:focus-within{border-color:#b9c6d8}
+        .cd-busca input{border:none;outline:none;background:none;flex:1;min-width:0;font-size:16px;font-weight:500;font-family:inherit;color:${INK}}
+        .cd-busca input::placeholder{color:#97a1b0}
+        .cd-x{border:none;background:#e9edf3;width:22px;height:22px;border-radius:50%;font-size:14px;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0}
+        .cd-abc{display:flex;flex-wrap:wrap;gap:2px;margin-top:10px}
+        .cd-abc button{position:relative;border:none;background:none;min-width:30px;height:36px;padding:0 4px;font-size:14px;font-weight:600;color:#7a8596;cursor:pointer;flex:0 0 auto}
+        .cd-abc button:first-child{padding:0 10px 0 2px}
+        .cd-abc button.on{color:${INK};font-weight:800}
+        .cd-abc button.on:after{content:"";position:absolute;left:50%;bottom:3px;width:16px;height:2.5px;margin-left:-8px;border-radius:2px;background:${ORO}}
+        .cd-scroll{max-height:calc(100vh - 250px);min-height:320px;overflow:auto;padding:0 2px 12px}
+        .cd-grupo{margin-bottom:18px}
+        .cd-letra{font-size:22px;font-weight:800;letter-spacing:-.03em;line-height:1;padding:4px 4px 10px;display:flex;align-items:center;gap:10px}
+        .cd-letra span{font-size:11.5px;font-weight:600;letter-spacing:0;color:#9aa4b2}
+        .cd-tarjeta{background:#fff;border:1px solid ${LINE};border-radius:18px;overflow:hidden;box-shadow:0 1px 2px rgba(15,27,45,.03),0 14px 30px -26px rgba(15,27,45,.3)}
+        .cd-fila{display:flex;align-items:center;gap:12px;width:100%;min-height:58px;text-align:left;background:none;border:none;padding:10px 14px 10px 18px;cursor:pointer;position:relative;transition:background .12s}
+        .cd-fila:before{content:"";position:absolute;left:18px;right:0;top:-1px;height:1px;background:#edf0f5}
+        .cd-fila-t{display:block;font-size:15.5px;font-weight:650;line-height:1.28;letter-spacing:-.015em;color:${INK}}
+        .cd-fila-d{display:block;font-size:12.5px;font-weight:500;color:${MUTED};margin-top:2px;letter-spacing:-.005em}
+        .cd-fila.on{background:#faf6ee}
+        .cd-fila.on:after{content:"";position:absolute;left:0;top:12px;bottom:12px;width:3px;border-radius:0 3px 3px 0;background:${ORO}}
+        .cd-fila:active{background:#f3f5f9}
+        @media(hover:hover){.cd-fila:not(.on):hover{background:#f8fafc}}
+        .cd-vacio{padding:34px 20px;text-align:center;font-size:14px;color:${MUTED}}
+        .cd-mas{display:block;margin:4px auto 0;height:42px;padding:0 22px;border-radius:999px;border:1px solid ${LINE};background:#fff;font-weight:700;font-size:13.5px;cursor:pointer}
+        .cd-redondo{width:42px;height:42px;flex-shrink:0;border-radius:50%;border:1px solid ${LINE};background:#fff;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;padding:0;color:${INK};box-shadow:0 1px 2px rgba(15,27,45,.05)}
+        .cd-hoja{border-radius:20px;overflow:hidden;box-shadow:0 1px 2px rgba(15,27,45,.04),0 24px 50px -36px rgba(15,27,45,.45)}
+        .cd-tono{display:flex;align-items:center;gap:12px;padding:11px 14px 11px 16px;border-bottom:1px solid ${LINE};background:#fff}
+        .cd-tono-v{font-size:18px;font-weight:800;letter-spacing:-.02em;line-height:1.25;margin-top:1px}
+        .cd-tono-d{font-size:12.5px;font-weight:500;letter-spacing:0;color:${MUTED};margin-left:9px}
+        .cd-orig{border:none;background:none;font-size:13px;font-weight:700;padding:10px 4px;cursor:pointer;text-decoration:underline;text-decoration-color:${ORO};text-underline-offset:4px}
+        .cd-paso{display:flex;align-items:center;border:1px solid ${LINE};border-radius:14px;background:#fff;box-shadow:0 1px 2px rgba(15,27,45,.05);flex-shrink:0;overflow:hidden}
+        .cd-paso button{width:50px;height:44px;border:none;background:none;font-size:22px;font-weight:500;line-height:1;cursor:pointer}
+        .cd-paso button:active{background:#f1f4f8}
+        .cd-paso i{width:1px;height:22px;background:${LINE}}
+        .cd-solo-movil{display:none !important}
         @media(max-width:1024px){
           /* modo pantalla completa: se oculta el menú lateral, la barra superior y la barra inferior */
           aside, header.topbar, .bottom-nav{display:none !important}
           .main-content{padding:0 !important}
-          .cd-root{padding:14px 14px 28px}
+          .cd-root{padding:16px 20px 32px;max-width:1000px;margin:0 auto}
           .cd-wrap{grid-template-columns:minmax(0,1fr)}
-          .cd-lista{position:static;border-radius:18px}
-          .cd-scroll{max-height:none}
-          .cd-chips{flex-wrap:nowrap;overflow-x:auto;padding-bottom:2px;scrollbar-width:none}
-          .cd-chips::-webkit-scrollbar{display:none}
-          .cd-chips button{flex-shrink:0}
+          .cd-lista{position:static}
+          .cd-filtros{position:sticky;top:0;z-index:5;margin:0 -20px;padding:10px 20px 8px;background:rgba(242,242,247,.94);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
+          .cd-scroll{max-height:none;overflow:visible;padding:10px 0 0}
+          .cd-abc{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;justify-content:space-between}
+          .cd-abc::-webkit-scrollbar{display:none}
+          .cd-abc button{min-width:32px;height:40px}
           .cd-root.cd-song .cd-cabecera, .cd-root.cd-song .cd-lista{display:none}
           .cd-root:not(.cd-song) .cd-visor{display:none}
-          .cd-root.cd-song{padding:10px 10px 20px}
-          .cd-solo-movil{display:inline-flex}
+          .cd-root.cd-song{padding:12px 12px 20px}
+          .cd-solo-movil{display:inline-flex !important}
+        }
+        @media(min-width:680px) and (max-width:1024px){
+          .cd-tit{font-size:40px}
+          .cd-grupo.con-letra{display:grid;grid-template-columns:52px minmax(0,1fr)}
+          .cd-letra{flex-direction:column;align-items:flex-start;gap:6px;font-size:28px;padding:15px 0 0 2px}
+          .cd-tarjeta{display:grid;grid-template-columns:1fr 1fr}
+          .cd-tarjeta.una{grid-template-columns:1fr}
+          .cd-fila{min-height:64px}
+          .cd-tarjeta:not(.una) .cd-fila:nth-child(odd){border-right:1px solid #edf0f5}
+        }
+        @media(max-width:679px){
+          .cd-root{padding:14px 14px 28px}
+          .cd-filtros{margin:0 -14px;padding:10px 14px 6px}
+          .cd-tono-d{display:block;margin:0}
+          .cd-penta{opacity:.6}
         }
       `}</style>
 
-      <div className="cd-cabecera" style={{ marginBottom: 18 }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 14 }} className="cd-solo-movil-wrap">
-          {onSalir && (
-            <button className="cd-solo-movil" onClick={onSalir} style={btnVolver}>
-              <span style={{ fontSize: 18, lineHeight: 1, marginTop: -1 }}>‹</span> Inicio
-            </button>
-          )}
-        </div>
-        <div style={{ display: "flex", alignItems: "baseline", gap: 12, flexWrap: "wrap" }}>
-          <div style={{ fontSize: 30, fontWeight: 800, letterSpacing: "-0.03em", lineHeight: 1.1 }}>Cancionero Digital</div>
-          {items.length > 0 && <span style={{ fontSize: 12.5, fontWeight: 700, color: ACC, background: "#e8f0fb", borderRadius: 999, padding: "4px 11px" }}>{items.length} cantos</span>}
-        </div>
-        <div style={{ fontSize: 14, color: MUTED, marginTop: 6 }}>{cargando && items.length === 0 ? "Cargando cantos…" : "Toca un canto para verlo y cambiar el tono de los acordes."}</div>
+      <div className="cd-cabecera">
+        {onSalir && (
+          <button className="cd-redondo cd-solo-movil" onClick={onSalir} aria-label="Volver al inicio" style={{ marginBottom: 18 }}>{flecha}</button>
+        )}
+        <svg className="cd-penta" viewBox="0 0 340 96" fill="none" aria-hidden="true">
+          <defs>
+            <linearGradient id="cdPenta" x1="0" x2="1" y1="0" y2="0"><stop offset="0" stopColor={ORO} stopOpacity="0" /><stop offset=".45" stopColor={ORO} stopOpacity=".45" /><stop offset="1" stopColor={ORO} stopOpacity=".6" /></linearGradient>
+          </defs>
+          {[0, 1, 2, 3, 4].map((n) => (
+            <path key={n} d={`M0 ${44 + n * 9} C 90 ${14 + n * 10}, 190 ${74 + n * 7}, 340 ${18 + n * 11}`} stroke="url(#cdPenta)" strokeWidth="1" />
+          ))}
+          <g stroke={ORO} fill={ORO} strokeWidth="1.6" strokeLinecap="round">
+            <ellipse cx="196" cy="66" rx="5.4" ry="4" transform="rotate(-20 196 66)" /><path d="M201 64V34" />
+            <ellipse cx="244" cy="58" rx="5.4" ry="4" transform="rotate(-20 244 58)" /><path d="M249 56V26" />
+            <ellipse cx="278" cy="50" rx="5.4" ry="4" transform="rotate(-20 278 50)" /><path d="M283 48V18" />
+            <path d="M249 26 283 18" strokeWidth="4" strokeLinecap="butt" />
+          </g>
+        </svg>
+        <div className="cd-k">Coro Misioneros de Jesús</div>
+        <div className="cd-tit">Cancionero Digital</div>
+        <div className="cd-sub">{cargando && items.length === 0 ? "Cargando cantos…" : `${items.length} cantos con letra y acordes`}</div>
       </div>
 
       <div className="cd-wrap">
         <div className="cd-lista">
-          <div style={{ padding: "14px 14px 12px", borderBottom: "1px solid " + LINE }}>
-            <div style={{ display: "flex", alignItems: "center", gap: 10, background: "#f4f6fa", border: "1px solid transparent", borderRadius: 14, padding: "0 14px", height: 46 }}>
-              <svg width="16" height="16" viewBox="0 0 14 14" fill="none"><circle cx="6" cy="6" r="4.5" stroke="#7b8696" strokeWidth="1.4" /><path d="M9.5 9.5l3 3" stroke="#7b8696" strokeWidth="1.4" strokeLinecap="round" /></svg>
-              <input value={q} onChange={(e) => { setQ(e.target.value); setLim(80); }} placeholder="Buscar canto…" style={{ border: "none", outline: "none", fontSize: 15, flex: 1, background: "none", fontFamily: "inherit", color: INK, minWidth: 0 }} />
-              {q && <button onClick={() => setQ("")} aria-label="Borrar" style={{ border: "none", background: "none", cursor: "pointer", color: MUTED, fontSize: 20, lineHeight: 1 }}>×</button>}
+          <div className="cd-filtros">
+            <div className="cd-busca">
+              <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#7b8696" strokeWidth="2" strokeLinecap="round"><circle cx="11" cy="11" r="6.5" /><path d="m16 16 4 4" /></svg>
+              <input value={q} onChange={(e) => { setQ(e.target.value); setLim(80); }} placeholder="Buscar canto" aria-label="Buscar canto" />
+              {q && <button className="cd-x" onClick={() => setQ("")} aria-label="Borrar">×</button>}
             </div>
             {letras.length > 8 && (
-              <div className="cd-chips" style={{ marginTop: 10 }}>
-                {["", ...letras].map((l) => {
-                  const on = letra === l;
-                  return (
-                    <button key={l || "t"} onClick={() => { setLetra(l); setLim(80); }} style={{ minWidth: l ? 32 : 0, height: 32, padding: l ? 0 : "0 14px", fontSize: 12.5, fontWeight: 700, borderRadius: 10, cursor: "pointer", fontFamily: "inherit", border: "none", background: on ? INK : "#f1f4f9", color: on ? "#fff" : "#4a5565" }}>{l || "Todos"}</button>
-                  );
-                })}
+              <div className="cd-abc">
+                {["", ...letras].map((l) => (
+                  <button key={l || "t"} className={letra === l ? "on" : ""} aria-pressed={letra === l} onClick={() => { setLetra(l); setLim(80); }}>{l || "Todos"}</button>
+                ))}
               </div>
             )}
           </div>
           <div className="cd-scroll">
             {error && items.length === 0 && (
-              <div style={{ padding: 20, fontSize: 14, color: "#b42318" }}>
-                {error}. <button onClick={cargar} style={{ border: "none", background: "none", color: ACC, fontWeight: 700, cursor: "pointer", textDecoration: "underline", fontFamily: "inherit" }}>Reintentar</button>
+              <div className="cd-vacio" style={{ color: "#b42318" }}>
+                {error}. <button onClick={cargar} style={{ border: "none", background: "none", fontWeight: 700, cursor: "pointer", textDecoration: "underline" }}>Reintentar</button>
               </div>
             )}
-            {!cargando && !error && items.length === 0 && <div style={{ padding: 20, fontSize: 14, color: MUTED }}>La carpeta no tiene cantos todavía.</div>}
-            {cargando && items.length === 0 && <div style={{ padding: 20, fontSize: 14, color: MUTED }}>Leyendo la carpeta de Drive…</div>}
-            {filtrados.length === 0 && items.length > 0 && <div style={{ padding: 20, fontSize: 14, color: MUTED }}>No hay cantos con “{q}”.</div>}
-            {filtrados.slice(0, lim).map((c) => (
-              <button key={c.id} className={"cd-fila" + (c.id === selId ? " on" : "")} onClick={() => abrir(c)}>
-                <span style={{ flex: 1, minWidth: 0 }}>
-                  <span style={{ display: "block", fontSize: 15.5, fontWeight: 600, lineHeight: 1.3, letterSpacing: "-0.01em" }}>{c.nombre}</span>
-                  {c.carpeta && <span style={{ display: "block", fontSize: 11.5, color: MUTED, marginTop: 2 }}>{c.carpeta}</span>}
-                </span>
-                <span style={{ color: "#b5bdca", fontSize: 20, lineHeight: 1 }}>›</span>
-              </button>
+            {!cargando && !error && items.length === 0 && <div className="cd-vacio">La carpeta no tiene cantos todavía.</div>}
+            {cargando && items.length === 0 && <div className="cd-vacio">Leyendo la carpeta de Drive…</div>}
+            {filtrados.length === 0 && items.length > 0 && <div className="cd-vacio">{q ? `No hay cantos con «${q}»${letra ? ` en la letra ${letra}` : ""}.` : "No hay cantos con esta letra."}</div>}
+            {grupos.map((g) => (
+              <div key={g.l || "busqueda"} className={"cd-grupo" + (g.l ? " con-letra" : "")}>
+                {g.l && <div className="cd-letra">{g.l}</div>}
+                <div className={"cd-tarjeta" + (g.cantos.length === 1 ? " una" : "")}>
+                  {g.cantos.map((c) => {
+                    const n = partes(c.nombre);
+                    const det = [n.d, c.carpeta].filter(Boolean).join(" · ");
+                    return (
+                      <button key={c.id} className={"cd-fila" + (c.id === selId ? " on" : "")} onClick={() => abrir(c)}>
+                        <span style={{ flex: 1, minWidth: 0 }}>
+                          <span className="cd-fila-t">{n.t}</span>
+                          {det && <span className="cd-fila-d">{det}</span>}
+                        </span>
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#c0c8d4" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}><path d="m9 5 7 7-7 7" /></svg>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
             ))}
-            {filtrados.length > lim && (
-              <div style={{ padding: 14, textAlign: "center" }}>
-                <button onClick={() => setLim((l) => l + 80)} style={{ padding: "10px 20px", borderRadius: 12, border: "none", background: "#f1f4f9", color: INK, fontWeight: 700, fontSize: 13.5, cursor: "pointer", fontFamily: "inherit" }}>Mostrar más ({filtrados.length - lim})</button>
-              </div>
-            )}
+            {filtrados.length > lim && <button className="cd-mas" onClick={() => setLim((l) => l + 80)}>Mostrar más ({filtrados.length - lim})</button>}
           </div>
         </div>
 
         <div className="cd-visor">
           {!sel ? (
-            <div style={{ border: "1.5px dashed #d5dce8", borderRadius: 20, padding: "80px 24px", textAlign: "center", color: MUTED, background: "#fff" }}>
-              <div style={{ fontSize: 22, fontWeight: 800, color: INK, letterSpacing: "-0.02em", marginBottom: 6 }}>Elige un canto</div>
-              <div style={{ fontSize: 14 }}>Se abre aquí, con herramienta para subir o bajar el tono.</div>
+            <div style={{ border: "1px solid " + LINE, borderRadius: 20, padding: "110px 24px", textAlign: "center", color: MUTED, background: "#fff" }}>
+              <div style={{ width: 34, height: 2, borderRadius: 2, background: ORO, margin: "0 auto 18px" }} />
+              <div style={{ fontSize: 23, fontWeight: 800, color: INK, letterSpacing: "-0.03em", marginBottom: 6 }}>Elige un canto</div>
+              <div style={{ fontSize: 14 }}>Se abre aquí y puedes subir o bajar el tono de los acordes.</div>
             </div>
           ) : (
             <div>
-              <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 12 }}>
-                <button className="cd-solo-movil" onClick={() => setSelId(null)} style={btnVolver} aria-label="Volver a la lista">
-                  <span style={{ fontSize: 18, lineHeight: 1, marginTop: -1 }}>‹</span> Cantos
-                </button>
-                <div style={{ flex: 1, minWidth: 0, fontSize: 20, fontWeight: 800, letterSpacing: "-0.025em", lineHeight: 1.2 }}>{sel.nombre}</div>
-                <a href={`https://drive.google.com/file/d/${sel.id}/view`} target="_blank" rel="noopener noreferrer" title="Abrir en Drive" style={{ fontSize: 12.5, fontWeight: 700, color: ACC, textDecoration: "none", whiteSpace: "nowrap" }}>Drive ↗</a>
+              <div style={{ display: "flex", alignItems: "center", gap: 12, marginBottom: 12, minHeight: 44 }}>
+                <button className="cd-redondo cd-solo-movil" onClick={() => setSelId(null)} aria-label="Volver a la lista">{flecha}</button>
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div style={{ fontSize: 21, fontWeight: 800, letterSpacing: "-0.03em", lineHeight: 1.18 }}>{selP.t}</div>
+                  {selP.d && <div style={{ fontSize: 13, color: MUTED, marginTop: 2 }}>{selP.d}</div>}
+                </div>
+                <a className="cd-redondo" href={`https://drive.google.com/file/d/${sel.id}/view`} target="_blank" rel="noopener noreferrer" title="Abrir en Drive" aria-label="Abrir en Drive">
+                  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M14 5h5v5M19 5l-8 8M17 14v4a1.5 1.5 0 0 1-1.5 1.5H6A1.5 1.5 0 0 1 4.500 18V8.500A1.500 1.500 0 0 1 6 7h4" /></svg>
+                </a>
               </div>
-              <VisorPDF key={sel.id} url={`https://drive.google.com/file/d/${sel.id}/view`} nombre={sel.nombre} semitonos={semis} onAcordes={setInfo} barra={barra} alto="calc(100vh - 150px)" />
+              <div className="cd-hoja">
+                <VisorPDF key={sel.id} url={`https://drive.google.com/file/d/${sel.id}/view`} nombre={sel.nombre} semitonos={semis} onAcordes={setInfo} barra={barra} alto="calc(100vh - 150px)" />
+              </div>
             </div>
           )}
         </div>
