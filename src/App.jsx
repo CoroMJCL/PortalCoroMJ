@@ -2125,7 +2125,7 @@ function GuiaUso({ setSection, onTutorial }) {
   const temas = [
     { ico: "pauta", t: "Pauta de Misa", ir: "pauta_misa", pasos: ["En Inicio toca «Pauta de Misa» (o búscala en el menú).", "Verás los cantos en orden. El ícono rojo PDF abre la letra y ▶ reproduce el audio.", "«Descargar cantos (PDF único)» te deja todas las letras en el teléfono."] },
     { ico: "pauta", t: "Pauta de Ensayo", ir: "pauta_ensayo", pasos: ["Para ensayos especiales (Navidad, Semana Santa…) el encargado publica una lista de cantos para ensayar.", "Te llega un aviso y la ves en Inicio o en el menú «Pauta de Ensayo».", "El ícono rojo PDF abre la letra y ▶ reproduce el video de YouTube.", "En el ensayo se eligen los cantos que irán en la pauta de la misa."] },
-    { ico: "misa", t: "Modo Misa", ir: "pauta_misa", pasos: ["Dentro de la pauta toca «Modo Misa».", "Muestra los cantos en grande para leer durante la misa.", "Ábrelo una vez con internet antes de llegar: después funciona sin conexión."] },
+    { ico: "misa", t: "Modo Misa", ir: "pauta_misa", pasos: ["Dentro de la pauta toca «Modo Misa».", "Muestra los cantos en grande para leer durante la misa.", "Con un canto abierto, desliza el dedo hacia la izquierda para el siguiente y hacia la derecha para el anterior.", "Ábrelo una vez con internet antes de llegar: después funciona sin conexión."] },
     { ico: "check", t: "Check in y asistencia", ir: "asistencia", pasos: ["El día de la misa aparece «Check in» en la pauta.", "Márcalo estando en la capilla y antes de que empiece la misa.", "Si no lo marcas quedas ausente. Con 2 ausencias seguidas recibes un aviso y con 3 se bloquea tu acceso hasta hablar con el Director del Coro.", "En «Asistencia» ves tu porcentaje y cada misa."] },
     { ico: "canto", t: "Cancionero Digital", ir: "cancionero_digital", pasos: ["En Inicio o en el menú toca «Cancionero Digital».", "Busca el canto por su nombre.", "Sube o baja el tono de los acordes a tu medida."] },
     { ico: "ensayo", t: "Material de ensayo", ir: "material_ensayo", pasos: ["En Inicio toca «Material de ensayo».", "Elige el canto y escucha la pista de tu voz.", "Practica en casa antes de cada misa."] },
@@ -11994,6 +11994,7 @@ function VisorPDF({ url, nombre, semitonos = 0, onAcordes, barra, alto, pegado }
     setPdf(null);
     setError(false);
     setPagina(1);
+    setZoom(100);
     (async () => {
       try {
         const lib = await cargarPdfJs();
@@ -12097,7 +12098,7 @@ function VisorPDF({ url, nombre, semitonos = 0, onAcordes, barra, alto, pegado }
   }, [pdf, pagina, zoom, ancho, semitonos]);
   useEffect(() => {
     if (marco.current) marco.current.scrollTop = 0;
-  }, [pagina]);
+  }, [pagina, pdf]);
   const total = pdf ? pdf.numPages : 1;
   const ir = (n) => setPagina(Math.max(1, Math.min(total, n)));
   const pantallaCompleta = () => {
@@ -17423,8 +17424,13 @@ function ModoMisa({ pauta, canciones, fecha, onSalir, sinRed, publico, abrirK, v
   useEffect(() => {
     const prev = document.body.style.overflow;
     document.body.style.overflow = "hidden";
+    // Evita que el navegador tome el deslizamiento como «volver atrás»
+    const raiz = document.documentElement.style;
+    const prevX = raiz.overscrollBehaviorX;
+    raiz.overscrollBehaviorX = "none";
     return () => {
       document.body.style.overflow = prev;
+      raiz.overscrollBehaviorX = prevX;
     };
   }, []);
   const conPdf = docs.map((d, i) => (d.url ? i : -1)).filter((i) => i >= 0);
@@ -17432,13 +17438,48 @@ function ModoMisa({ pauta, canciones, fecha, onSalir, sinRed, publico, abrirK, v
   const ir = (n) => {
     if (n >= 0 && n < conPdf.length) setAbierta(conPdf[n]);
   };
+  // Deslizar con el dedo: izquierda = canto siguiente, derecha = canto anterior.
+  // No se activa al hacer zoom con dos dedos, al bajar por la letra ni al mover una hoja ampliada (salvo que ya esté en el borde).
+  const toque = useRef(null);
+  const hoja = useRef(null);
+  const tocar = (e) => {
+    const vv = window.visualViewport;
+    if (e.touches.length !== 1) {
+      toque.current = null;
+      return;
+    }
+    const ampliada = vv && vv.scale > 1.05;
+    let izq = !ampliada || vv.offsetLeft <= 3;
+    let der = !ampliada || vv.offsetLeft + vv.width >= document.documentElement.clientWidth - 3;
+    for (let el = e.target; el && el !== e.currentTarget; el = el.parentElement) {
+      if (el.scrollWidth > el.clientWidth + 2 && /auto|scroll/.test(getComputedStyle(el).overflowX)) {
+        izq = izq && el.scrollLeft <= 2;
+        der = der && el.scrollLeft + el.clientWidth >= el.scrollWidth - 2;
+        break;
+      }
+    }
+    toque.current = { x: e.touches[0].clientX, y: e.touches[0].clientY, t: Date.now(), izq, der };
+  };
+  const soltar = (e) => {
+    const t = toque.current;
+    toque.current = null;
+    if (!t || e.touches.length) return;
+    const dx = e.changedTouches[0].clientX - t.x;
+    const dy = e.changedTouches[0].clientY - t.y;
+    if (Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 1.5 || Date.now() - t.t > 1000) return;
+    const paso = dx < 0 ? 1 : -1;
+    if (paso > 0 ? !t.der : !t.izq) return;
+    if (pos + paso < 0 || pos + paso >= conPdf.length) return;
+    ir(pos + paso);
+    if (hoja.current && hoja.current.animate) hoja.current.animate([{ transform: `translateX(${paso * 60}px)`, opacity: 0.2 }, { transform: "none", opacity: 1 }], { duration: 220, easing: "ease-out" });
+  };
   const btn = { display: "inline-flex", alignItems: "center", gap: 6, border: "1px solid " + LINE, background: "#fff", color: INK, borderRadius: 999, padding: "9px 15px 9px 12px", fontSize: 14, fontWeight: 700, cursor: "pointer", fontFamily: "inherit", boxShadow: "0 1px 2px rgba(15,27,45,.06)", flexShrink: 0 };
   const flecha = (off) => ({ width: 40, height: 40, borderRadius: "50%", border: "1px solid " + LINE, background: "#fff", color: INK, fontSize: 20, cursor: off ? "default" : "pointer", opacity: off ? 0.3 : 1, fontFamily: "inherit", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 });
   const d = abierta !== null ? docs[abierta] : null;
   return (
     <div style={{ position: "fixed", inset: 0, zIndex: 4000, background: "#f4f6fa", overflowY: d ? "hidden" : "auto", fontFamily: "var(--font-sans, Inter, system-ui, -apple-system, Segoe UI, sans-serif)", color: INK, WebkitOverflowScrolling: "touch" }}>
       {d ? (
-        <div style={{ display: "flex", flexDirection: "column", height: "100%" }}>
+        <div onTouchStart={tocar} onTouchEnd={soltar} onTouchCancel={() => (toque.current = null)} style={{ display: "flex", flexDirection: "column", height: "100%" }}>
           <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "10px 12px", background: "#fff", borderBottom: "1px solid " + LINE, flexShrink: 0 }}>
             <button onClick={() => (volverCierra ? onSalir() : setAbierta(null))} style={btn} aria-label="Volver a la pauta">
               <span style={{ fontSize: 19, lineHeight: 1, marginTop: -1 }}>‹</span> {ensayo ? "Lista" : "Pauta"}
@@ -17455,8 +17496,9 @@ function ModoMisa({ pauta, canciones, fecha, onSalir, sinRed, publico, abrirK, v
               </>
             )}
           </div>
-          <div style={{ flex: 1, minHeight: 0 }}>
-            <VisorPDF key={d.k} url={d.url} nombre={d.titulo} pegado alto="calc(100vh - 128px)" />
+          <div ref={hoja} style={{ flex: 1, minHeight: 0 }}>
+            {/* sin key: así se mantiene la pantalla completa al pasar de un canto a otro */}
+            <VisorPDF url={d.url} nombre={d.titulo} pegado alto="calc(100vh - 128px)" />
           </div>
         </div>
       ) : (
