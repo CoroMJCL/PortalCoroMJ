@@ -11976,6 +11976,45 @@ function MultipistaEnsayo({ tracks, miCuerda, onFirstPlay, visor, fallback }) {
 }
 
 
+// Abre un PDF y lo deja listo en memoria (los últimos 8), para pasar de un canto a otro al instante
+const _mjPdfs = new Map();
+function mjAbrirPdf(url) {
+  const previo = _mjPdfs.get(url);
+  if (previo) {
+    _mjPdfs.delete(url);
+    _mjPdfs.set(url, previo);
+    return previo;
+  }
+  const p = (async () => {
+    const lib = await cargarPdfJs();
+    const id = /(?:drive|docs)\.google\.com/i.test(url || "") ? driveIdEnsayo(url) : null;
+    const clave = id || url;
+    // 1) copia guardada en el teléfono (sirve sin internet)  2) descarga y se guarda
+    let buf = await mjIdbGet(clave).catch(() => null);
+    if (!buf) {
+      const fuentes = id ? fuentesMultipista(url) : [url];
+      let r = null;
+      for (const f of fuentes) {
+        try {
+          const rr = await fetch(f);
+          if (rr.ok && !/text\/html/i.test(rr.headers.get("content-type") || "")) {
+            r = rr;
+            break;
+          }
+        } catch (e) {}
+      }
+      if (!r) throw new Error("descarga");
+      buf = await r.arrayBuffer();
+      mjIdbPut(clave, buf.slice(0)).catch(() => {});
+    }
+    return lib.getDocument({ data: buf.slice(0) }).promise;
+  })();
+  _mjPdfs.set(url, p);
+  p.catch(() => _mjPdfs.get(url) === p && _mjPdfs.delete(url));
+  if (_mjPdfs.size > 8) _mjPdfs.delete(_mjPdfs.keys().next().value);
+  return p;
+}
+
 // Visor de PDF propio: páginas con flechas, zoom y pantalla completa (pdf.js). Si algo falla, usa el visor de Drive.
 function VisorPDF({ url, nombre, semitonos = 0, onAcordes, barra, alto, pegado }) {
   const [pdf, setPdf] = useState(null);
@@ -11991,41 +12030,24 @@ function VisorPDF({ url, nombre, semitonos = 0, onAcordes, barra, alto, pegado }
   onAcordesRef.current = onAcordes;
   useEffect(() => {
     let vivo = true;
-    setPdf(null);
     setError(false);
-    setPagina(1);
-    setZoom(100);
-    (async () => {
-      try {
-        const lib = await cargarPdfJs();
-        const id = /(?:drive|docs)\.google\.com/i.test(url || "") ? driveIdEnsayo(url) : null;
-        const clave = id || url;
-        // 1) copia guardada en el teléfono (sirve sin internet)  2) descarga y se guarda
-        let buf = await mjIdbGet(clave).catch(() => null);
-        if (!buf) {
-          const fuentes = id ? fuentesMultipista(url) : [url];
-          let r = null;
-          for (const f of fuentes) {
-            try {
-              const rr = await fetch(f);
-              if (rr.ok && !/text\/html/i.test(rr.headers.get("content-type") || "")) {
-                r = rr;
-                break;
-              }
-            } catch (e) {}
-          }
-          if (!r) throw new Error("descarga");
-          buf = await r.arrayBuffer();
-          mjIdbPut(clave, buf.slice(0)).catch(() => {});
-        }
-        const doc = await lib.getDocument({ data: buf.slice(0) }).promise;
-        if (vivo) setPdf(doc);
-      } catch (e) {
+    // La hoja anterior se mantiene hasta tener la nueva; solo si demora se muestra «Cargando»
+    const espera = setTimeout(() => vivo && setPdf(null), 400);
+    mjAbrirPdf(url)
+      .then((doc) => {
+        clearTimeout(espera);
+        if (!vivo) return;
+        setPagina(1);
+        setZoom(100);
+        setPdf(doc);
+      })
+      .catch(() => {
+        clearTimeout(espera);
         if (vivo) setError(true);
-      }
-    })();
+      });
     return () => {
       vivo = false;
+      clearTimeout(espera);
     };
   }, [url]);
   useEffect(() => {
@@ -12060,24 +12082,35 @@ function VisorPDF({ url, nombre, semitonos = 0, onAcordes, barra, alto, pegado }
         const escala = ((ancho - (pegado ? 0 : 24)) / base.width) * (zoom / 100);
         const vp = pg.getViewport({ scale: escala });
         const dpr = window.devicePixelRatio || 1;
-        const c = lienzo.current;
-        if (!c || cancelado) return;
+        if (!lienzo.current || cancelado) return;
+        // Se dibuja aparte y se muestra de una vez, sin parpadeo en blanco
+        const c = document.createElement("canvas");
         c.width = Math.floor(vp.width * dpr);
         c.height = Math.floor(vp.height * dpr);
-        c.style.width = Math.floor(vp.width) + "px";
-        c.style.height = Math.floor(vp.height) + "px";
+        const mostrar = () => {
+          const v = lienzo.current;
+          if (!v || cancelado) return;
+          v.width = c.width;
+          v.height = c.height;
+          v.style.width = Math.floor(vp.width) + "px";
+          v.style.height = Math.floor(vp.height) + "px";
+          v.getContext("2d").drawImage(c, 0, 0);
+          c.width = c.height = 0;
+        };
         tarea = pg.render({
           canvasContext: c.getContext("2d"),
           viewport: vp,
           transform: dpr !== 1 ? [dpr, 0, 0, dpr, 0, 0] : null,
         });
         await tarea.promise;
+        if (!semitonos) mostrar();
         // Acordes: se detectan las líneas de acordes de la hoja y, si hay transposición, se repintan
         if (onAcordesRef.current || semitonos) {
           const tc = await pg.getTextContent();
           if (cancelado) return;
           const lineas = cdLineasDeAcordes(tc.items);
           if (semitonos) cdPintarTranspuestos(c.getContext("2d"), vp, dpr, lineas, tc.styles, semitonos);
+          if (semitonos) mostrar();
           if (onAcordesRef.current) {
             let primero = "";
             const ord = [...lineas].sort((x, y) => y.transform[5] - x.transform[5] || x.transform[4] - y.transform[4]);
@@ -17438,10 +17471,17 @@ function ModoMisa({ pauta, canciones, fecha, onSalir, sinRed, publico, abrirK, v
   const ir = (n) => {
     if (n >= 0 && n < conPdf.length) setAbierta(conPdf[n]);
   };
+  // Deja listos el canto anterior y el siguiente
+  useEffect(() => {
+    if (pos < 0) return;
+    [pos + 1, pos - 1].forEach((n) => {
+      const x = docs[conPdf[n]];
+      if (x) mjAbrirPdf(x.url).catch(() => {});
+    });
+  }, [pos]);
   // Deslizar con el dedo: izquierda = canto siguiente, derecha = canto anterior.
   // No se activa al hacer zoom con dos dedos, al bajar por la letra ni al mover una hoja ampliada (salvo que ya esté en el borde).
   const toque = useRef(null);
-  const hoja = useRef(null);
   const tocar = (e) => {
     const vv = window.visualViewport;
     if (e.touches.length !== 1) {
@@ -17471,7 +17511,6 @@ function ModoMisa({ pauta, canciones, fecha, onSalir, sinRed, publico, abrirK, v
     if (paso > 0 ? !t.der : !t.izq) return;
     if (pos + paso < 0 || pos + paso >= conPdf.length) return;
     ir(pos + paso);
-    if (hoja.current && hoja.current.animate) hoja.current.animate([{ transform: `translateX(${paso * 60}px)`, opacity: 0.2 }, { transform: "none", opacity: 1 }], { duration: 220, easing: "ease-out" });
   };
   const btn = { display: "inline-flex", alignItems: "center", gap: 6, border: "1px solid " + LINE, background: "#fff", color: INK, borderRadius: 999, padding: "9px 15px 9px 12px", fontSize: 14, fontWeight: 700, cursor: "pointer", fontFamily: "inherit", boxShadow: "0 1px 2px rgba(15,27,45,.06)", flexShrink: 0 };
   const flecha = (off) => ({ width: 40, height: 40, borderRadius: "50%", border: "1px solid " + LINE, background: "#fff", color: INK, fontSize: 20, cursor: off ? "default" : "pointer", opacity: off ? 0.3 : 1, fontFamily: "inherit", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 });
@@ -17496,7 +17535,7 @@ function ModoMisa({ pauta, canciones, fecha, onSalir, sinRed, publico, abrirK, v
               </>
             )}
           </div>
-          <div ref={hoja} style={{ flex: 1, minHeight: 0 }}>
+          <div style={{ flex: 1, minHeight: 0 }}>
             {/* sin key: así se mantiene la pantalla completa al pasar de un canto a otro */}
             <VisorPDF url={d.url} nombre={d.titulo} pegado alto="calc(100vh - 128px)" />
           </div>
