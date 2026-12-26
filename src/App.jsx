@@ -17,6 +17,7 @@ import EstudioMJ from "./EstudioMJ";
 import { PDFDocument } from "pdf-lib";
 import qrcode from "./qrcode";
 import { createPortal } from "react-dom";
+import { MJOrdenFila, MJOrdenAyuda, mjMoverEnLista } from "./OrdenFila";
 
 // ══════════════════════════════════════════
 //  SUPABASE CONFIG
@@ -289,11 +290,14 @@ async function sendPushToUsers(externalIds, title, body, url = "/", fallbackTodo
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok || data?.ok === false) return { ok: false, data };
-    return { ok: true, recipients: data?.recipients || 0 };
+    return { ok: true, recipients: data?.recipients ?? null };
   } catch (e) {
     return { ok: false, error: String(e) };
   }
 }
+
+// " (12 dispositivos)" cuando se conoce la cantidad; OneSignal no siempre la informa.
+const mjTxtDisp = (r) => (r && r.recipients > 0 ? ` (${r.recipients} dispositivo${r.recipients === 1 ? "" : "s"})` : "");
 
 // Aviso de pauta publicada: si la misa tiene convocatoria, solo a quienes confirmaron «Sí»; si no, a todos.
 async function mjPushPautaPublicada(pauta, titulo, texto) {
@@ -18215,7 +18219,7 @@ function EstadoVersiones() {
   const avisar = async () => {
     setEnv("Enviando aviso…");
     const r = await sendPushToUsers(d.uids, "Actualización disponible", "Cierra y vuelve a abrir el portal para tener la última versión.", "/");
-    setEnv(r && r.ok ? `Aviso enviado a ${r.recipients} dispositivo(s)` : "No se pudo enviar el aviso");
+    setEnv(r && r.ok ? `Aviso enviado${mjTxtDisp(r)}` : "No se pudo enviar el aviso");
   };
   const alDia = d.total > 0 && d.faltan === 0;
   const listos = d.total - d.faltan;
@@ -35036,12 +35040,9 @@ function PautaMisa({ pautas, members, user, onReload, deepPautaId }) {
     setCanciones(copy.map((c, i) => ({ ...c, n: String(i + 1) })));
   }
 
-  function moverFila(idx, dir) {
-    const j = idx + dir;
-    if (j < 0 || j >= canciones.length) return;
-    const copy = [...canciones];
-    [copy[idx], copy[j]] = [copy[j], copy[idx]];
-    setCanciones(copy.map((c, i) => ({ ...c, n: String(i + 1) })));
+  function moverFila(de, a) {
+    setSugFilaM(null);
+    setCanciones((prev) => mjMoverEnLista(prev, de, a).map((c, i) => ({ ...c, n: String(i + 1) })));
   }
 
   function removeFila(idx) {
@@ -35193,12 +35194,8 @@ function PautaMisa({ pautas, members, user, onReload, deepPautaId }) {
       const titulo = "✏️ Cambios en la pauta de misa";
       const texto = `${pauta.titulo || "Misa"}: ${cuerpo}`.slice(0, 220);
       const ids = [...new Set((members || []).filter((m) => m && m.id != null && m.activo !== false && !esInvitadoRol(m)).map((m) => String(m.id)))];
-      let r = ids.length ? await sendPushToUsers(ids, titulo, texto, "/", true) : { ok: false };
-      if (!r.ok) {
-        const r2 = await sendPushToAll(titulo, texto, "/");
-        if (r2.ok) r = r2;
-        else r = { ok: false, data: r.data || r2.data };
-      }
+      // Un solo envío: el servidor ya prueba los caminos de respaldo sin repetir el aviso.
+      const r = ids.length ? await sendPushToUsers(ids, titulo, texto, "/", true) : await sendPushToAll(titulo, texto, "/");
       let motivo = "";
       const d = r.data || {};
       if (!r.ok) {
@@ -35210,7 +35207,7 @@ function PautaMisa({ pautas, members, user, onReload, deepPautaId }) {
       }
       setAvisoRes(
         r.ok
-          ? `✅ Se notificó a todos los integrantes (${r.recipients || 0} dispositivo(s)).`
+          ? `✅ Se notificó a todos los integrantes${mjTxtDisp(r)}.`
           : `⚠️ Los cambios se guardaron, pero no se pudo enviar la notificación${motivo ? ` (${motivo})` : ""}.`
       );
     } catch (e) {
@@ -35968,6 +35965,7 @@ function PautaMisa({ pautas, members, user, onReload, deepPautaId }) {
               + Agregar fila
             </Btn>
           </div>
+          {canciones.length > 1 && <MJOrdenAyuda style={{ padding: "10px 16px 0" }} />}
           <div
             style={{
               overflowX: "auto",
@@ -36074,6 +36072,7 @@ function PautaMisa({ pautas, members, user, onReload, deepPautaId }) {
                 {canciones.map((c, i) => (
                   <tr
                     key={i}
+                    data-orden-fila=""
                     style={{
                       background: c.pendiente
                         ? "#fef9c3"
@@ -36084,46 +36083,7 @@ function PautaMisa({ pautas, members, user, onReload, deepPautaId }) {
                     }}
                   >
                     <td style={tdEditStyle}>
-                      <div
-                        style={{
-                          display: "flex",
-                          flexDirection: "column",
-                          alignItems: "center",
-                          gap: 3,
-                        }}
-                      >
-                        <button
-                          type="button"
-                          onClick={() => moverFila(i, -1)}
-                          disabled={i === 0}
-                          title="Subir"
-                          aria-label="Subir"
-                          style={{ width: 28, height: 24, display: "flex", alignItems: "center", justifyContent: "center", border: "1px solid rgba(60,60,67,0.15)", borderRadius: 7, background: "white", color: i === 0 ? "#d1d5db" : "#1e3a5f", fontSize: 11, cursor: i === 0 ? "default" : "pointer", padding: 0, touchAction: "manipulation" }}
-                        >
-                          ▲
-                        </button>
-                        <span
-                          style={{
-                            fontSize: 12,
-                            fontWeight: 700,
-                            color: C.dark,
-                            minWidth: 24,
-                            textAlign: "center",
-                          }}
-                        >
-                          {c.n}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => moverFila(i, 1)}
-                          disabled={i === canciones.length - 1}
-                          title="Bajar"
-                          aria-label="Bajar"
-                          style={{ width: 28, height: 24, display: "flex", alignItems: "center", justifyContent: "center", border: "1px solid rgba(60,60,67,0.15)", borderRadius: 7, background: "white", color: i === canciones.length - 1 ? "#d1d5db" : "#1e3a5f", fontSize: 11, cursor: i === canciones.length - 1 ? "default" : "pointer", padding: 0, touchAction: "manipulation" }}
-                        >
-                          ▼
-                        </button>
-                      </div>
+                      <MJOrdenFila i={i} total={canciones.length} onMover={moverFila} />
                     </td>
                     <td style={tdEditStyle}>
                       <select
@@ -38121,19 +38081,15 @@ function PautaEnsayo({ user, members, setSection }) {
   const setFila = (i, k, v) => setForm((f) => ({ ...f, canciones: f.canciones.map((c, j) => (j === i ? { ...c, [k]: v } : c)) }));
   const agregarFila = () => setForm((f) => ({ ...f, canciones: [...f.canciones, mjEnsFila()] }));
   const quitarFila = (i) => setForm((f) => ({ ...f, canciones: f.canciones.filter((_, j) => j !== i) }));
-  const moverFila = (i, d) =>
-    setForm((f) => {
-      const c = [...f.canciones];
-      const j = i + d;
-      if (j < 0 || j >= c.length) return f;
-      [c[i], c[j]] = [c[j], c[i]];
-      return { ...f, canciones: c };
-    });
+  const moverFila = (de, a) => {
+    setSugFila(null);
+    setForm((f) => ({ ...f, canciones: mjMoverEnLista(f.canciones, de, a) }));
+  };
 
   async function avisarPublicacion(l) {
     const n = l.canciones.length;
     const r = await mjEnsAvisar(l, members, "🎶 Nueva lista de cantos para ensayar", `${l.titulo}: ${n} canto${n !== 1 ? "s" : ""} para preparar en el ensayo${l.fecha ? " del " + mjFechaLargaCorta(l.fecha) : ""}${l.hora ? " a las " + l.hora : ""}${l.lugar ? " en " + l.lugar : ""}. Revísalos en el portal.`);
-    setAviso(r.ok ? `✅ Se avisó a los integrantes (${r.recipients || 0} dispositivo(s)).` : `⚠️ La lista quedó publicada, pero no se pudo enviar la notificación${r.data && r.data.error ? ` (${r.data.error})` : ""}.`);
+    setAviso(r.ok ? `✅ Se avisó a los integrantes${mjTxtDisp(r)}.` : `⚠️ La lista quedó publicada, pero no se pudo enviar la notificación${r.data && r.data.error ? ` (${r.data.error})` : ""}.`);
   }
 
   async function guardar(publicar) {
@@ -38181,7 +38137,7 @@ function PautaEnsayo({ user, members, setSection }) {
         let cuerpo = lineas.slice(0, 3).join(" · ");
         if (lineas.length > 3) cuerpo += ` · y ${lineas.length - 3} cambio(s) más`;
         const r = await mjEnsAvisar(lista, members, "✏️ Cambios en los cantos para ensayar", `${lista.titulo}: ${cuerpo}`);
-        setAviso(r.ok ? `✅ Cambios guardados y avisados (${r.recipients || 0} dispositivo(s)).` : "⚠️ Los cambios se guardaron, pero no se pudo enviar la notificación.");
+        setAviso(r.ok ? `✅ Cambios guardados y avisados${mjTxtDisp(r)}.` : "⚠️ Los cambios se guardaron, pero no se pudo enviar la notificación.");
       } else setAviso("✅ Lista actualizada.");
     } else setAviso("✅ Guardada como borrador. Nadie la ve hasta que la publiques.");
   }
@@ -38319,10 +38275,11 @@ function PautaEnsayo({ user, members, setSection }) {
             <div style={{ fontSize: 13.5, fontWeight: 800, color: "#0f2744", flex: 1 }}>Cantos ({f.canciones.filter((c) => c.cancion.trim()).length})</div>
             <button className="ens-btn pri" onClick={agregarFila}>+ Agregar canto</button>
           </div>
+          {f.canciones.length > 1 && <MJOrdenAyuda style={{ padding: "10px 14px 0" }} />}
           {f.canciones.map((c, i) => (
-            <div key={c.k} style={{ padding: "12px 14px", borderTop: i ? "1px solid #eef2f7" : "none" }}>
+            <div key={c.k} data-orden-fila="" style={{ background: "#fff", padding: "12px 14px", borderTop: i ? "1px solid #eef2f7" : "none" }}>
               <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 8 }}>
-                <span style={{ width: 24, height: 24, borderRadius: 8, background: "#eaf0f8", color: "#1e3a5f", fontSize: 12, fontWeight: 800, display: "inline-flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>{i + 1}</span>
+                <MJOrdenFila i={i} total={f.canciones.length} onMover={moverFila} />
                 <div data-ens-sug={i} style={{ position: "relative", flex: 1, minWidth: 0 }}>
                   <input
                     className="ens-in"
@@ -38388,8 +38345,6 @@ function PautaEnsayo({ user, members, setSection }) {
                     );
                   })()}
                 </div>
-                <button className="ens-btn" title="Subir" onClick={() => moverFila(i, -1)} disabled={i === 0} style={{ padding: "0 10px" }}>↑</button>
-                <button className="ens-btn" title="Bajar" onClick={() => moverFila(i, 1)} disabled={i === f.canciones.length - 1} style={{ padding: "0 10px" }}>↓</button>
                 <button className="ens-btn peligro" title="Quitar" onClick={() => quitarFila(i)} style={{ padding: "0 11px" }}>✕</button>
               </div>
               <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(240px,1fr))", gap: 8, paddingLeft: 32 }}>

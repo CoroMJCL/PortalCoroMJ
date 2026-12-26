@@ -70,8 +70,29 @@ async function enviar(payload) {
     headers: { "Content-Type": "application/json", Authorization: authHeader(API_KEY) },
     body: JSON.stringify(payload),
   });
-  const data = await r.json();
-  return { ok: r.ok, status: r.status, data };
+  const data = await r.json().catch(() => ({}));
+  // OneSignal ya NO devuelve "recipients": el envío quedó creado si la respuesta trae un id.
+  // (Antes se miraba recipients, siempre daba 0 y el mismo aviso se reenviaba por cada plan de respaldo.)
+  const creada = r.ok && !!(data && data.id);
+  return { ok: r.ok, status: r.status, data, creada };
+}
+
+// Envía a una lista de dispositivos (en tandas). Devuelve si al menos una tanda quedó creada.
+async function enviarADispositivos(base, ids) {
+  let creada = false;
+  let recipients = 0;
+  let ultimo = null;
+  for (let i = 0; i < ids.length; i += 1000) {
+    const tanda = ids.slice(i, i + 1000);
+    const r = await enviar({ ...base, target_channel: "push", include_subscription_ids: tanda });
+    ultimo = r.data;
+    if (r.creada) {
+      creada = true;
+      const malos = r.data?.errors?.invalid_player_ids;
+      recipients += tanda.length - (Array.isArray(malos) ? malos.length : 0);
+    }
+  }
+  return { creada, recipients, ultimo };
 }
 
 export default async function handler(req, res) {
@@ -95,81 +116,87 @@ export default async function handler(req, res) {
       priority: 10,
     };
 
-    // 0) Integrantes concretos (external_id = id del integrante): solo a ellos.
-    const { externalIds } = req.body || {};
+    // REGLA: cada aviso sale UNA sola vez. Solo se prueba otro camino si OneSignal no creó el envío anterior.
+
+    // 0) Integrantes concretos (external_id = id del integrante).
+    const { externalIds, fallbackTodos } = req.body || {};
     if (Array.isArray(externalIds) && externalIds.length > 0) {
-      const ids = externalIds.map(String);
-      let recipients = 0;
-      let ultimo = null;
-      let via = "external_ids";
+      const ids = [...new Set(externalIds.map(String))];
+      const set = new Set(ids);
+      let subs = null;
       let detalle = null;
+      const cargarSubs = async () => {
+        if (subs) return subs;
+        try {
+          subs = await listarSuscritosDetalle();
+          detalle = { dispositivos_suscritos: subs.length, identificados_con_integrante: subs.filter((x) => x.ext).length, integrantes_a_avisar: ids.length };
+        } catch (e) {
+          subs = [];
+          detalle = { error: String(e?.message || e) };
+        }
+        return subs;
+      };
+
+      // Aviso para todos: un solo envío a los dispositivos de esos integrantes y a los que aún no están identificados.
+      if (fallbackTodos) {
+        const destino = [...new Set((await cargarSubs()).filter((x) => !x.ext || set.has(String(x.ext))).map((x) => x.id))];
+        if (destino.length > 0) {
+          const r = await enviarADispositivos(base, destino);
+          if (r.creada) return res.status(200).json({ ok: true, via: "dispositivos", recipients: r.recipients, onesignal: r.ultimo });
+        }
+      }
+
+      let ultimo = null;
+      let creada = false;
       for (let i = 0; i < ids.length; i += 1000) {
         const r = await enviar({ ...base, target_channel: "push", include_aliases: { external_id: ids.slice(i, i + 1000) } });
         ultimo = r.data;
-        recipients += r.data?.recipients || 0;
+        if (r.creada) creada = true;
       }
-      if (recipients === 0) {
-        // Plan B: buscar los dispositivos suscritos que pertenecen a esos integrantes y enviarles por su ID de dispositivo.
-        try {
-          const subs = await listarSuscritosDetalle();
-          const set = new Set(ids);
-          const subIds = subs.filter((x) => x.ext && set.has(String(x.ext))).map((x) => x.id);
-          if (subIds.length > 0) {
-            via = "dispositivos_por_integrante";
-            for (let i = 0; i < subIds.length; i += 1000) {
-              const r = await enviar({ ...base, target_channel: "push", include_subscription_ids: subIds.slice(i, i + 1000) });
-              ultimo = r.data;
-              recipients += r.data?.recipients || 0;
-            }
-          } else if (req.body.fallbackTodos && subs.length > 0) {
-            // Pauta sin restricción: si ningún dispositivo está identificado con su integrante, se avisa a todos los dispositivos suscritos.
-            via = "todos_los_dispositivos";
-            const todos = subs.map((x) => x.id);
-            for (let i = 0; i < todos.length; i += 1000) {
-              const r = await enviar({ ...base, target_channel: "push", include_subscription_ids: todos.slice(i, i + 1000) });
-              ultimo = r.data;
-              recipients += r.data?.recipients || 0;
-            }
-          } else {
-            detalle = { dispositivos_suscritos: subs.length, identificados_con_integrante: subs.filter((x) => x.ext).length, integrantes_a_avisar: ids.length };
-          }
-        } catch (e) {
-          detalle = { error: String(e?.message || e) };
+      if (creada) return res.status(200).json({ ok: true, via: "external_ids", recipients: null, onesignal: ultimo });
+
+      // Plan B: dispositivos suscritos que pertenecen a esos integrantes.
+      if (!fallbackTodos) {
+        const destino = [...new Set((await cargarSubs()).filter((x) => x.ext && set.has(String(x.ext))).map((x) => x.id))];
+        if (destino.length > 0) {
+          const r = await enviarADispositivos(base, destino);
+          if (r.creada) return res.status(200).json({ ok: true, via: "dispositivos_por_integrante", recipients: r.recipients, onesignal: r.ultimo });
+          ultimo = r.ultimo;
         }
+      } else {
+        const seg = await enviar({ ...base, included_segments: ["Subscribed Users"] });
+        if (seg.creada) return res.status(200).json({ ok: true, via: "segmento", recipients: null, id: seg.data.id });
       }
-      return res.status(200).json({ ok: recipients > 0, via, recipients, detalle, onesignal: ultimo });
+      return res.status(200).json({ ok: false, recipients: 0, detalle, onesignal: ultimo });
     }
 
     // 1) IDs explícitos (si los pasan).
     if (Array.isArray(subscriptionIds) && subscriptionIds.length > 0) {
-      const r = await enviar({ ...base, target_channel: "push", include_subscription_ids: subscriptionIds });
-      const recipients = r.data?.recipients || 0;
-      return res.status(200).json({ ok: recipients > 0, via: "ids_explicitos", recipients, onesignal: r.data });
+      const r = await enviarADispositivos(base, [...new Set(subscriptionIds)]);
+      return res.status(200).json({ ok: r.creada, via: "ids_explicitos", recipients: r.recipients, onesignal: r.ultimo });
     }
 
     // 2) Listar suscritos reales y enviar a sus IDs (camino confiable).
     let listaError = null;
+    let todos = [];
     try {
-      const ids = await listarSuscritos();
-      if (ids.length > 0) {
-        const r = await enviar({ ...base, target_channel: "push", include_subscription_ids: ids });
-        const recipients = r.data?.recipients || 0;
-        if (r.ok && recipients > 0) {
-          return res.status(200).json({ ok: true, via: "lista_suscritos", recipients, id: r.data.id, total_dispositivos: ids.length });
-        }
-        listaError = { intento: "lista_suscritos", total_ids: ids.length, onesignal: r.data };
-      } else {
-        listaError = { intento: "lista_suscritos", total_ids: 0, nota: "OneSignal no devolvió dispositivos suscritos." };
-      }
+      todos = [...new Set(await listarSuscritos())];
+      if (!todos.length) listaError = { intento: "lista_suscritos", total_ids: 0, nota: "OneSignal no devolvió dispositivos suscritos." };
     } catch (e) {
       listaError = { intento: "lista_suscritos", error: String(e?.message || e) };
+    }
+    if (todos.length > 0) {
+      const r = await enviarADispositivos(base, todos);
+      if (r.creada) {
+        return res.status(200).json({ ok: true, via: "lista_suscritos", recipients: r.recipients, id: r.ultimo?.id, total_dispositivos: todos.length });
+      }
+      listaError = { intento: "lista_suscritos", total_ids: todos.length, onesignal: r.ultimo };
     }
 
     // 3) Último recurso: segmento clásico SIN target_channel.
     const seg = await enviar({ ...base, included_segments: ["Subscribed Users"] });
-    const segRecipients = seg.data?.recipients || 0;
-    if (seg.ok && segRecipients > 0) {
-      return res.status(200).json({ ok: true, via: "segmento", recipients: segRecipients, id: seg.data.id });
+    if (seg.creada) {
+      return res.status(200).json({ ok: true, via: "segmento", recipients: null, id: seg.data.id });
     }
 
     return res.status(200).json({
