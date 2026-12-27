@@ -3,7 +3,7 @@ import React, { useEffect, useRef, useState } from "react";
 // Actualización obligatoria: si hay una versión nueva publicada, avisa y reinicia la app
 // (como las actualizaciones de Windows o del celular). Compara el archivo principal
 // de la app que está corriendo con el que publica el servidor.
-const REVISAR_CADA_MS = 30 * 1000;
+const REVISAR_CADA_MS = 60 * 1000;
 const CUENTA_S = 120;
 const POSPONER_S = 300;
 
@@ -40,6 +40,32 @@ async function pausado() {
   return false;
 }
 
+// Quien usó el Modo Misa en las últimas 3 horas está cantando: no se le interrumpe por ningún motivo
+function enMisa() {
+  try {
+    return Date.now() - Number(localStorage.getItem("mj_en_misa") || 0) < 3 * 3600 * 1000;
+  } catch (e) {
+    return false;
+  }
+}
+
+// Con mala señal ninguna consulta queda esperando para siempre
+function traer(url, ms) {
+  const c = new AbortController();
+  setTimeout(() => c.abort(), ms);
+  return fetch(url, { cache: "no-store", signal: c.signal });
+}
+
+// La versión nueva se descarga completa ANTES de reiniciar (si no, el reinicio puede dejar la pantalla en blanco)
+async function descargada(archivo) {
+  try {
+    const r = await fetch(`/static/js/${archivo}`);
+    return r.ok && (await r.text()).length > 1000;
+  } catch (e) {
+    return false;
+  }
+}
+
 function scriptActual() {
   try {
     const el = [...document.scripts].find((s) => /\/static\/js\/main\.[^/]+\.js/.test(s.src || ""));
@@ -50,7 +76,7 @@ function scriptActual() {
 }
 
 async function scriptPublicado() {
-  const r = await fetch(`/?_v=${Date.now()}`, { cache: "no-store", headers: { "Cache-Control": "no-cache" } });
+  const r = await traer(`/?_v=${Date.now()}`, 15000);
   if (!r.ok) return null;
   const t = await r.text();
   const m = t.match(/\/static\/js\/(main\.[^"'/]+\.js)/);
@@ -83,7 +109,7 @@ export default function ActualizacionApp() {
     if (!actual.current) return undefined; // en desarrollo no hay archivo con hash
     let vivo = true;
     const revisar = async () => {
-      if (!vivo || fin) return;
+      if (!vivo || fin || enMisa()) return;
       const ahora = Date.now();
       if (ahora - ultimo.current < 20 * 1000) return;
       ultimo.current = ahora;
@@ -102,7 +128,8 @@ export default function ActualizacionApp() {
         } catch (e) {}
         publicada.current = pub;
         if (await pausado()) return; // el administrador pidió no reiniciar a nadie por ahora
-        if (!vivo) return;
+        if (!(await descargada(pub))) return; // aún sin buena señal: se intenta más tarde
+        if (!vivo || enMisa()) return;
         setOculta(false);
         setFin(ahora + CUENTA_S * 1000);
       } catch (e) {}
@@ -127,6 +154,7 @@ export default function ActualizacionApp() {
   useEffect(() => {
     if (!fin) return undefined;
     const tick = () => {
+      if (enMisa()) return setFin(null);
       const s = Math.ceil((fin - Date.now()) / 1000);
       if (s <= 0) {
         if (!revisandoFin.current) {

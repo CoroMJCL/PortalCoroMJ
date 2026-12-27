@@ -166,6 +166,39 @@ function isPushAllowedHost() {
 }
 
 // ══════════════════════════════════════════════════════════════════════
+//  MALA SEÑAL — ninguna consulta a la base puede quedar esperando para siempre
+// ══════════════════════════════════════════════════════════════════════
+// En la capilla el teléfono suele decir que tiene internet, pero las consultas nunca responden.
+if (typeof window !== "undefined" && !window.__mjFetchLimite) {
+  window.__mjFetchLimite = true;
+  const original = window.fetch.bind(window);
+  window.fetch = (u, o) => {
+    const url = typeof u === "string" ? u : (u && u.url) || "";
+    if (!url.includes("/rest/v1/") || (o && o.signal) || typeof AbortController === "undefined") return original(u, o);
+    const c = new AbortController();
+    setTimeout(() => c.abort(), 30000); // si ya terminó, no tiene efecto
+    return original(u, { ...(o || {}), signal: c.signal }).catch((e) => {
+      throw c.signal.aborted ? new TypeError("Sin respuesta del servidor") : e;
+    });
+  };
+}
+const mjEsErrorRed = (e) => e instanceof TypeError || (e && e.name === "AbortError") || navigator.onLine === false;
+const mjConLimite = (promesa, ms, msg) => {
+  let t;
+  return Promise.race([promesa, new Promise((_, no) => (t = setTimeout(() => no(new TypeError(msg || "tiempo agotado")), ms)))]).finally(() => clearTimeout(t));
+};
+
+// ¿Hay un Modo Misa / Modo Ensayo abierto ahora? Mientras se canta nada puede interrumpir.
+let _mjModosAbiertos = 0;
+const mjMisaAbierta = () => _mjModosAbiertos > 0;
+const MJ_EN_MISA_KEY = "mj_en_misa"; // última vez que se usó (lo lee ActualizacionApp.jsx)
+function mjMarcarEnMisa() {
+  try {
+    localStorage.setItem(MJ_EN_MISA_KEY, String(Date.now()));
+  } catch (e) {}
+}
+
+// ══════════════════════════════════════════════════════════════════════
 //  IA (Anthropic) — vía función de servidor /api/claude
 // ══════════════════════════════════════════════════════════════════════
 // El navegador NUNCA llama a api.anthropic.com directamente: eso (a) expone la
@@ -2714,7 +2747,10 @@ function AppInner() {
             localStorage.removeItem("mj_sesion");
           } catch (x) {}
         }
-        setView(mjLinkFotoURL() ? "login" : "landing");
+        const hayGuardado = e instanceof TypeError && (mjLeerPautasOffline().pautas.length || mjLeerEnsayosOffline().listas.length);
+        if (hayGuardado) window.addEventListener("online", () => setView((v) => (v === "login" ? "restaurando" : v)), { once: true });
+        // En el ingreso está el botón de Modo Misa sin conexión
+        setView(mjLinkFotoURL() || hayGuardado ? "login" : "landing");
       }
     })();
     return () => {
@@ -2959,7 +2995,7 @@ function AppInner() {
             () => []
           ),
           supabase("pautas_misa", { order: "&order=fecha.desc" }).catch(
-            () => []
+            () => null
           ),
           supabase("asistencia", { order: "&order=created_at.desc" }).catch(
             () => []
@@ -3008,7 +3044,7 @@ function AppInner() {
       setLinks(lk || []);
       setBiblioteca(bib || []);
       setPodcasts(pod || []);
-      setPautas(pau || []);
+      setPautas((prev) => pau || (prev.length ? prev : mjLeerPautasOffline().pautas));
       mjCargarAccesosPauta().then(setAccesosPauta).catch(() => {});
       mjCargarConvocatorias()
         .then(async (d) => {
@@ -3039,6 +3075,8 @@ function AppInner() {
       fetchGoogleCalendarEvents().then((gcal) => setGcalEventos(gcal));
     } catch (e) {
       console.error("Error cargando datos:", e);
+      // Sin señal: al menos se muestran las pautas guardadas en el teléfono
+      setPautas((prev) => (prev.length ? prev : mjLeerPautasOffline().pautas));
     }
     setDbLoading(false);
     setFirstLoadDone(true);
@@ -3854,6 +3892,7 @@ function AppInner() {
   }
 
   async function handleSignOut() {
+    mjGuardarMisaAbierta(null);
     // Marcar offline antes de cerrar sesión
     if (user?.id) {
       try {
@@ -4064,6 +4103,7 @@ function AppInner() {
           <div className="spl-s">Preparando tu portal…</div>
         </div>
         <div className="spl-pie">Portal de integrantes</div>
+        <TrasEspera ms={3500}><AccesoModoMisaOffline /></TrasEspera>
       </div>
     );
   if (crCodigoURL()) return <VerificarCredencial />;
@@ -11980,43 +12020,77 @@ function MultipistaEnsayo({ tracks, miCuerda, onFirstPlay, visor, fallback }) {
 }
 
 
-// Abre un PDF y lo deja listo en memoria (los últimos 8), para pasar de un canto a otro al instante
-const _mjPdfs = new Map();
+// Abre un PDF y lo deja listo en memoria. Solo se conservan 4 (el actual, sus vecinos y uno más) y los demás se
+// CIERRAN: antes cada canto dejaba un proceso abierto y el teléfono, sin memoria, dejaba hojas en blanco o cerraba la app.
+const _mjPdfs = new Map(); // url → { p, tarea, fuera }
+const MJ_PDFS_MAX = 4;
+let _mjPdfWorker = null; // un solo proceso para todos los PDF
+function mjCerrarPdf(x) {
+  x.fuera = true;
+  if (x.tarea) x.tarea.destroy().catch(() => {});
+}
+function mjSoltarPdfs() {
+  _mjPdfs.forEach(mjCerrarPdf);
+  _mjPdfs.clear();
+}
+// Si algo se traba, se parte de cero
+function mjReiniciarPdfs() {
+  mjSoltarPdfs();
+  try {
+    if (_mjPdfWorker) _mjPdfWorker.destroy();
+  } catch (e) {}
+  _mjPdfWorker = null;
+}
 function mjAbrirPdf(url) {
   const previo = _mjPdfs.get(url);
   if (previo) {
     _mjPdfs.delete(url);
     _mjPdfs.set(url, previo);
-    return previo;
+    return previo.p;
   }
-  const p = (async () => {
-    const lib = await cargarPdfJs();
+  const x = { p: null, tarea: null, fuera: false };
+  x.p = (async () => {
+    const lib = await mjConLimite(cargarPdfJs(), 15000);
     const id = /(?:drive|docs)\.google\.com/i.test(url || "") ? driveIdEnsayo(url) : null;
     const clave = id || url;
     // 1) copia guardada en el teléfono (sirve sin internet)  2) descarga y se guarda
-    let buf = await mjIdbGet(clave).catch(() => null);
+    let buf = await mjConLimite(mjIdbGet(clave), 5000).catch(() => null);
+    let copia = null; // recién bajado: se guarda en el teléfono solo si abre bien
     if (!buf) {
       const fuentes = id ? fuentesMultipista(url) : [url];
-      let r = null;
       for (const f of fuentes) {
         try {
-          const rr = await fetch(f);
-          if (rr.ok && !/text\/html/i.test(rr.headers.get("content-type") || "")) {
-            r = rr;
-            break;
-          }
+          buf = await mjConLimite(
+            fetch(f).then((rr) => (rr.ok && !/text\/html/i.test(rr.headers.get("content-type") || "") ? rr.arrayBuffer() : null)),
+            20000
+          );
+          if (buf) break;
         } catch (e) {}
       }
-      if (!r) throw new Error("descarga");
-      buf = await r.arrayBuffer();
-      mjIdbPut(clave, buf.slice(0)).catch(() => {});
+      if (!buf) throw new Error("descarga");
+      copia = buf.slice(0);
     }
-    return lib.getDocument({ data: buf.slice(0) }).promise;
+    if (x.fuera) throw new Error("ya no se necesita");
+    if (!_mjPdfWorker || _mjPdfWorker.destroyed) _mjPdfWorker = new lib.PDFWorker();
+    x.tarea = lib.getDocument({ data: buf, worker: _mjPdfWorker });
+    try {
+      const doc = await mjConLimite(x.tarea.promise, 15000);
+      if (copia) mjIdbPut(clave, copia).catch(() => {});
+      return doc;
+    } catch (e) {
+      // Copia guardada dañada: se borra para volver a bajarla
+      if (e && e.name === "InvalidPDFException" && !copia) await mjIdbTx("readwrite").then((t) => t.objectStore("pdfs").delete(clave)).catch(() => {});
+      throw e;
+    }
   })();
-  _mjPdfs.set(url, p);
-  p.catch(() => _mjPdfs.get(url) === p && _mjPdfs.delete(url));
-  if (_mjPdfs.size > 8) _mjPdfs.delete(_mjPdfs.keys().next().value);
-  return p;
+  _mjPdfs.set(url, x);
+  x.p.catch(() => _mjPdfs.get(url) === x && _mjPdfs.delete(url));
+  while (_mjPdfs.size > MJ_PDFS_MAX) {
+    const [k, viejo] = _mjPdfs.entries().next().value;
+    _mjPdfs.delete(k);
+    mjCerrarPdf(viejo);
+  }
+  return x.p;
 }
 
 // Visor de PDF propio: páginas con flechas, zoom y pantalla completa (pdf.js). Si algo falla, usa el visor de Drive.
@@ -12026,15 +12100,38 @@ function VisorPDF({ url, nombre, semitonos = 0, onAcordes, barra, alto, pegado }
   const [zoom, setZoom] = useState(100);
   const [ancho, setAncho] = useState(0);
   const [error, setError] = useState(false);
+  const [intento, setIntento] = useState(0); // al fallar se reintenta solo una vez desde cero
+  const [verDrive, setVerDrive] = useState(false);
+  const fallos = useRef(0);
   const [completa, setCompleta] = useState(false);
   const caja = useRef(null);
   const marco = useRef(null);
   const lienzo = useRef(null);
+  const urlAnt = useRef(url);
+  const alFallar = (reiniciar) => {
+    fallos.current++;
+    if (fallos.current > 1) return setError(true);
+    if (reiniciar) mjReiniciarPdfs();
+    setPdf(null);
+    setIntento((n) => n + 1);
+  };
+  // Al cerrar el visor se devuelve la memoria de la hoja (iPhone y iPad no la sueltan solos)
+  useEffect(() => {
+    const v = lienzo.current;
+    return () => {
+      if (v) v.width = v.height = 0;
+    };
+  }, [error]);
   const onAcordesRef = useRef(onAcordes);
   onAcordesRef.current = onAcordes;
   useEffect(() => {
     let vivo = true;
     setError(false);
+    setVerDrive(false);
+    if (urlAnt.current !== url) {
+      urlAnt.current = url;
+      fallos.current = 0;
+    }
     // La hoja anterior se mantiene hasta tener la nueva; solo si demora se muestra «Cargando»
     const espera = setTimeout(() => vivo && setPdf(null), 400);
     mjAbrirPdf(url)
@@ -12047,13 +12144,13 @@ function VisorPDF({ url, nombre, semitonos = 0, onAcordes, barra, alto, pegado }
       })
       .catch(() => {
         clearTimeout(espera);
-        if (vivo) setError(true);
+        if (vivo) alFallar(false);
       });
     return () => {
       vivo = false;
       clearTimeout(espera);
     };
-  }, [url]);
+  }, [url, intento]);
   useEffect(() => {
     const el = marco.current;
     if (!el) return;
@@ -12079,13 +12176,15 @@ function VisorPDF({ url, nombre, semitonos = 0, onAcordes, barra, alto, pegado }
     if (!pdf || !ancho || !lienzo.current) return;
     let tarea = null;
     let cancelado = false;
+    let mostrada = false;
     (async () => {
       try {
-        const pg = await pdf.getPage(pagina);
+        const pg = await mjConLimite(pdf.getPage(pagina), 10000);
         const base = pg.getViewport({ scale: 1 });
         const escala = ((ancho - (pegado ? 0 : 24)) / base.width) * (zoom / 100);
         const vp = pg.getViewport({ scale: escala });
-        const dpr = window.devicePixelRatio || 1;
+        // Tope de tamaño: con mucho zoom el teléfono no puede con la hoja y la deja en blanco
+        const dpr = Math.min(window.devicePixelRatio || 1, Math.sqrt(6e6 / (vp.width * vp.height)));
         if (!lienzo.current || cancelado) return;
         // Se dibuja aparte y se muestra de una vez, sin parpadeo en blanco
         const c = document.createElement("canvas");
@@ -12100,13 +12199,14 @@ function VisorPDF({ url, nombre, semitonos = 0, onAcordes, barra, alto, pegado }
           v.style.height = Math.floor(vp.height) + "px";
           v.getContext("2d").drawImage(c, 0, 0);
           c.width = c.height = 0;
+          mostrada = true;
         };
         tarea = pg.render({
           canvasContext: c.getContext("2d"),
           viewport: vp,
           transform: dpr !== 1 ? [dpr, 0, 0, dpr, 0, 0] : null,
         });
-        await tarea.promise;
+        await mjConLimite(tarea.promise, 15000);
         if (!semitonos) mostrar();
         // Acordes: se detectan las líneas de acordes de la hoja y, si hay transposición, se repintan
         if (onAcordesRef.current || semitonos) {
@@ -12122,7 +12222,11 @@ function VisorPDF({ url, nombre, semitonos = 0, onAcordes, barra, alto, pegado }
             onAcordesRef.current({ n: lineas.length, primero });
           }
         }
-      } catch (e) {}
+        fallos.current = 0;
+        pg.cleanup(); // suelta las imágenes de la hoja ya dibujada
+      } catch (e) {
+        if (!cancelado && !mostrada) alFallar(true);
+      }
     })();
     return () => {
       cancelado = true;
@@ -12148,6 +12252,30 @@ function VisorPDF({ url, nombre, semitonos = 0, onAcordes, barra, alto, pegado }
   };
   const compacto = ancho > 0 && ancho < 520;
   const bt = (off) => ({ width: compacto ? 34 : 38, height: compacto ? 34 : 38, borderRadius: 10, border: "none", background: "#f1f2f5", color: "#2a2f3a", fontSize: 18, cursor: off ? "default" : "pointer", opacity: off ? 0.35 : 1, fontFamily: "inherit", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 });
+  if (error && !verDrive) {
+    const bot = { height: 46, padding: "0 20px", borderRadius: 14, fontSize: 15, fontWeight: 700, cursor: "pointer", fontFamily: "inherit" };
+    return (
+      <div style={{ padding: "60px 24px", textAlign: "center", background: "#fff", color: "#0f1b2d" }}>
+        <div style={{ fontSize: 17, fontWeight: 800 }}>No se pudo abrir esta letra</div>
+        <div style={{ fontSize: 14, color: "#6b7686", margin: "6px 0 18px", lineHeight: 1.45 }}>Puede ser la señal. Puedes seguir con los demás cantos.</div>
+        <div style={{ display: "flex", gap: 10, justifyContent: "center", flexWrap: "wrap" }}>
+          <button
+            onClick={() => {
+              fallos.current = 0;
+              mjReiniciarPdfs();
+              setPdf(null);
+              setError(false);
+              setIntento((n) => n + 1);
+            }}
+            style={{ ...bot, border: "none", background: "#1e3a5f", color: "#fff" }}
+          >
+            Reintentar
+          </button>
+          {drivePreviewUrl(url) && <button onClick={() => setVerDrive(true)} style={{ ...bot, border: "1px solid #dbe4f0", background: "#fff", color: "#1e3a5f" }}>Usar otro visor</button>}
+        </div>
+      </div>
+    );
+  }
   if (error) {
     return (
       <div style={{ background: "#e9ebef", borderRadius: 16, overflow: "hidden", border: "1px solid #e6e8ec" }}>
@@ -16357,6 +16485,7 @@ function useTomaAsistencia() {
 }
 
 // ── Acceso por pauta: config "pauta_acceso_<id>" = {restringida, ids[]} ──
+let _mjAccesosUlt = null; // última lectura buena
 async function mjCargarAccesosPauta() {
   const url = `${SUPABASE_URL}/rest/v1/config?select=key,value&key=like.${encodeURIComponent("pauta_acceso_")}*`;
   const tokens = [_authToken, SUPABASE_KEY, SUPABASE_SERVICE_KEY].filter((v, i, ar) => v && ar.indexOf(v) === i);
@@ -16371,10 +16500,11 @@ async function mjCargarAccesosPauta() {
           mapa[x.key.slice("pauta_acceso_".length)] = typeof x.value === "string" ? JSON.parse(x.value) : x.value;
         } catch (e) {}
       });
+      _mjAccesosUlt = mapa;
       return mapa;
     } catch (e) {}
   }
-  return {};
+  return _mjAccesosUlt || {};
 }
 const mjPushTodos = (...args) => sendPushToAll(...args);
 // Marca una pauta como del músico: privada (el coro no la ve, no cuenta para Check in ni asistencia)
@@ -16464,6 +16594,9 @@ async function mjConfigPorPrefijo(prefijo) {
 }
 async function mjCargarConvocatorias() {
   const [convs, resps] = await Promise.all([mjConfigPorPrefijo(MJ_CONV), mjConfigPorPrefijo(MJ_RESP)]);
+  // Sin señal NO es lo mismo que «no hay confirmaciones»: se avisa el error y se conserva lo último que se supo
+  // (antes se tomaba como vacío y la pauta desaparecía en plena misa)
+  if (!convs || !resps) throw new TypeError("No se pudieron leer las convocatorias");
   const out = { conv: {}, resp: {}, cargado: true };
   (convs || []).forEach((x) => {
     const fecha = x.key.slice(MJ_CONV.length);
@@ -16778,7 +16911,7 @@ function ResumenAsistenciaModal({ user, onCerrar, pendiente }) {
   const pct = r ? r.pct : null;
   const nivel = pct === null || (r && r.especial) ? null : pct >= 75 ? { t: "BUENA", c: "#15803d", bg: "#dcfce7", e: "🌟", m: "¡Vas muy bien! Gracias por tu compromiso con el coro. Sigue así." } : pct >= 50 ? { t: "REGULAR", c: "#b45309", bg: "#fef3c7", e: "🙂", m: "Puedes mejorar. Cada ensayo y misa cuenta: ¡te necesitamos!" } : { t: "BAJA", c: "#b91c1c", bg: "#fee2e2", e: "⚠️", m: "Tu asistencia necesita atención. Haz el esfuerzo por venir, el coro te necesita." };
   return createPortal(
-    <div style={{ position: "fixed", inset: 0, zIndex: 6500, background: "rgba(15,27,45,.62)", backdropFilter: "blur(4px)", WebkitBackdropFilter: "blur(4px)", display: "flex", alignItems: "center", justifyContent: "center", padding: 18, fontFamily: "var(--font-sans, Inter, system-ui, -apple-system, Segoe UI, sans-serif)" }}>
+    <div style={{ position: "fixed", inset: 0, zIndex: 6500, background: "rgba(15,27,45,.7)", display: "flex", alignItems: "center", justifyContent: "center", padding: 18, fontFamily: "var(--font-sans, Inter, system-ui, -apple-system, Segoe UI, sans-serif)" }}>
       <div style={{ background: "#fff", borderRadius: 26, padding: "26px 22px 20px", maxWidth: 380, width: "100%", textAlign: "center", boxShadow: "0 28px 70px rgba(15,27,45,.4)" }}>
         <div style={{ width: 56, height: 56, borderRadius: 18, margin: "0 auto 10px", background: "linear-gradient(135deg,#22b573,#15803d)", color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 28 }}>✔</div>
         <div style={{ fontSize: 21, fontWeight: 800, color: "#0f1b2d", letterSpacing: "-0.02em" }}>¡Asistencia registrada!</div>
@@ -16906,13 +17039,13 @@ async function mjVerificarUbicacion() {
   };
   let ev = null;
   try {
-    ev = evaluar(await get({ enableHighAccuracy: false, timeout: 8000, maximumAge: 120000 }));
+    ev = evaluar(await get({ enableHighAccuracy: false, timeout: 6000, maximumAge: 120000 }));
   } catch (e) {
     if (e && e.code === 1) throw mjErrUbic("El teléfono no nos dejó ver tu ubicación.", "permiso");
   }
   if (!ev || !ev.ok) {
     try {
-      ev = evaluar(await get({ enableHighAccuracy: true, timeout: 20000, maximumAge: 0 }));
+      ev = evaluar(await get({ enableHighAccuracy: true, timeout: 12000, maximumAge: 0 }));
     } catch (e) {
       if (e && e.code === 1) throw mjErrUbic("El teléfono no nos dejó ver tu ubicación.", "permiso");
       if (!ev) throw mjErrUbic("No pudimos ver tu ubicación. Revisa que el GPS (ubicación) del teléfono esté encendido.", "permiso");
@@ -16990,16 +17123,20 @@ async function mjSincronizarCheckIns() {
   const resto = [];
   for (const it of cola) {
     try {
-      await mjEscribirAsistencia({ fecha: it.fecha, titulo: it.titulo, hora: it.hora, lugar: it.lugar }, { id: it.userId });
+      await mjConLimite(mjEscribirAsistencia({ fecha: it.fecha, titulo: it.titulo, hora: it.hora, lugar: it.lugar }, { id: it.userId }), 45000);
       try {
         localStorage.setItem(`mj_checkin_${it.pautaId}_${it.userId}`, "1");
       } catch (e) {}
     } catch (e) {
       resto.push(it);
+      if (!mjEsErrorRed(e)) mjLogErrCheckIn({ id: it.pautaId }, { id: it.userId, nombre: it.nombre }, e);
     }
   }
   try {
-    localStorage.setItem(MJ_COLA_KEY, JSON.stringify(resto));
+    // Se conservan los que se hayan agregado mientras se enviaba
+    const clave = (x) => `${x.pautaId}_${x.userId}`;
+    const vistos = new Set(cola.map(clave));
+    localStorage.setItem(MJ_COLA_KEY, JSON.stringify([...resto, ...mjLeerCola().filter((x) => !vistos.has(clave(x)))]));
   } catch (e) {}
   _mjSincronizando = false;
   if (resto.length < cola.length) window.dispatchEvent(new Event("mj-checkin"));
@@ -17017,20 +17154,16 @@ async function mjLogErrCheckIn(pauta, user, e) {
     });
   } catch (x) {}
 }
+// Comprobada la ubicación, el Check in queda guardado en el teléfono y se envía. La persona espera como
+// máximo 5 segundos: si la señal es mala sigue adelante y se envía solo después.
 async function mjRegistrarCheckIn(pauta, user) {
-  const ub = await mjVerificarUbicacion();
-  try {
-    await mjEscribirAsistencia(pauta, user);
-    window.dispatchEvent(new Event("mj-checkin"));
-    return true;
-  } catch (e) {
-    // Sin internet (típico dentro de la capilla): se guarda y se envía después
-    if (e instanceof TypeError || !navigator.onLine) {
-      mjEncolarCheckIn({ pautaId: pauta.id, userId: user.id, nombre: user.nombre || "", fecha: pauta.fecha, titulo: pauta.titulo, hora: pauta.hora, lugar: pauta.lugar, ts: Date.now(), lat: ub.lat, lng: ub.lng, acc: ub.acc });
-      return "pendiente";
-    }
-    throw e;
-  }
+  const ub = await mjConLimite(mjVerificarUbicacion(), 40000).catch((e) => {
+    throw e && e.mj ? e : mjErrUbic("No pudimos ver tu ubicación. Revisa que el GPS (ubicación) del teléfono esté encendido.", "permiso");
+  });
+  mjEncolarCheckIn({ pautaId: pauta.id, userId: user.id, nombre: user.nombre || "", fecha: pauta.fecha, titulo: pauta.titulo, hora: pauta.hora, lugar: pauta.lugar, ts: Date.now(), lat: ub.lat, lng: ub.lng, acc: ub.acc });
+  await mjConLimite(mjSincronizarCheckIns(), 5000).catch(() => {});
+  const falta = mjLeerCola().some((x) => x.pautaId === pauta.id && x.userId === user.id);
+  return falta ? "pendiente" : true;
 }
 async function mjYaRegistrado(pauta, user) {
   for (const t of [_authToken || SUPABASE_KEY, SUPABASE_SERVICE_KEY]) {
@@ -17065,6 +17198,12 @@ function CheckInObligatorio({ pautas, user }) {
     .find((p) => p.fecha === hoy);
   const [estado, setEstado] = useState("revisando"); // revisando | pedir | listo
   const [cargando, setCargando] = useState(false);
+  const [demora, setDemora] = useState(false); // tarda: se ofrece entrar igual
+  useEffect(() => {
+    if (!cargando) return setDemora(false);
+    const t = setTimeout(() => setDemora(true), 4000);
+    return () => clearTimeout(t);
+  }, [cargando]);
   const [err, setErr] = useState("");
   const abierto = !!pauta && mjCheckinEstado(pauta, cfg, ahora) === "abierto";
   const aplica = !!(pauta && user && user.id && !esVisita(user) && user.cuerda !== "Admin" && !user.asistencia_especial && _mjPausas && !mjEnPausa(user.id)); // Ocasionales y en pausa: sin Check in
@@ -17113,7 +17252,7 @@ function CheckInObligatorio({ pautas, user }) {
         localStorage.setItem(lk, "1");
       } catch (e) {}
       setPend(r === "pendiente");
-      setEstado("resumen");
+      setEstado(mjMisaAbierta() ? "listo" : "resumen"); // cantando no se muestra nada encima
     } catch (e) {
       if (!(e && e.mj && e.tipo === "lejos" && (e.dist || 0) > 1500)) mjLogErrCheckIn(pauta, user, e);
       setErr(e && e.mj ? e.message : "No se pudo registrar. Revisa tu conexión e intenta de nuevo.");
@@ -17134,7 +17273,7 @@ function CheckInObligatorio({ pautas, user }) {
         localStorage.setItem(lk, "1");
       } catch (e) {}
       setPend(r === "pendiente");
-      setEstado("resumen");
+      setEstado(mjMisaAbierta() ? "listo" : "resumen"); // cantando no se muestra nada encima
     } catch (e) {}
   };
   useEffect(() => {
@@ -17161,7 +17300,7 @@ function CheckInObligatorio({ pautas, user }) {
     );
   if (!aplica || !abierto || estado !== "pedir") return null;
   return createPortal(
-    <div style={{ position: "fixed", inset: 0, zIndex: 6000, background: "rgba(15,27,45,.62)", backdropFilter: "blur(4px)", WebkitBackdropFilter: "blur(4px)", display: "flex", alignItems: "center", justifyContent: "center", padding: 18, fontFamily: "var(--font-sans, Inter, system-ui, -apple-system, Segoe UI, sans-serif)" }}>
+    <div style={{ position: "fixed", inset: 0, zIndex: 6000, background: "rgba(15,27,45,.7)", display: "flex", alignItems: "center", justifyContent: "center", padding: 18, fontFamily: "var(--font-sans, Inter, system-ui, -apple-system, Segoe UI, sans-serif)" }}>
       <div style={{ background: "#fff", borderRadius: 26, padding: "28px 24px 22px", maxWidth: 380, width: "100%", textAlign: "center", boxShadow: "0 28px 70px rgba(15,27,45,.4)" }}>
         <div style={{ width: 60, height: 60, borderRadius: 20, margin: "0 auto 14px", background: "linear-gradient(135deg,#22b573,#15803d)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 28, boxShadow: "0 8px 20px rgba(21,128,61,.3)" }}>✔</div>
         <div style={{ fontSize: 11, fontWeight: 800, letterSpacing: "0.14em", textTransform: "uppercase", color: "#15803d" }}>Hoy hay misa</div>
@@ -17178,7 +17317,7 @@ function CheckInObligatorio({ pautas, user }) {
         </button>
         <div style={{ marginTop: 10, fontSize: 13, color: "#64748b", lineHeight: 1.4 }}>Toca el botón y, si el teléfono pregunta, vuelve a tocar «Permitir».</div>
         {err && <div style={{ marginTop: 12, fontSize: 14, color: "#b91c1c", background: "#fef2f2", border: "1px solid #fecaca", borderRadius: 12, padding: "10px 12px", lineHeight: 1.45 }}>{err}</div>}
-        {(errTipo === "permiso" || errTipo === "red") && (
+        {(demora || errTipo === "permiso" || errTipo === "red") && (
           <button onClick={() => setEstado("pendiente")} style={{ marginTop: 12, border: "none", background: "none", color: "#475569", fontSize: 14, fontWeight: 700, textDecoration: "underline", cursor: "pointer", fontFamily: "inherit" }}>
             Entrar a la app y marcar después
           </button>
@@ -17455,21 +17594,79 @@ function AccesoCheckInOffline() {
 }
 
 // ── Acceso sin conexión: se muestra en la portada / ingreso cuando hay pauta guardada ──
+// Muestra su contenido solo si la espera se alarga (mala señal)
+function TrasEspera({ ms, children }) {
+  const [ya, setYa] = useState(false);
+  useEffect(() => {
+    const t = setTimeout(() => setYa(true), ms);
+    return () => clearTimeout(t);
+  }, []);
+  return ya ? children : null;
+}
+
+// ── El Modo Misa vive fuera del resto de la app: aunque se recarguen datos, cambie la pantalla o
+// pase la medianoche, no se cierra. Si el teléfono reinicia la app, se vuelve al mismo canto. ──
+const MJ_MISA_ABIERTA_KEY = "mj_misa_abierta";
+let _mjAbrirMisa = null;
+let _mjMisaActual = null;
+function mjAbrirMisa(m) {
+  if (_mjAbrirMisa) _mjAbrirMisa(m);
+}
+function mjGuardarMisaAbierta(m, k) {
+  try {
+    if (m) localStorage.setItem(MJ_MISA_ABIERTA_KEY, JSON.stringify({ m, k: k || null, ts: Date.now() }));
+    else localStorage.removeItem(MJ_MISA_ABIERTA_KEY);
+  } catch (e) {}
+}
+function AnfitrionModoMisa() {
+  const [m, setM] = useState(() => {
+    try {
+      const o = JSON.parse(localStorage.getItem(MJ_MISA_ABIERTA_KEY) || "null");
+      const directo = window.location.pathname === "/" && !window.location.search; // no en los links de confirmar, credencial, etc.
+      if (directo && o && o.m && Date.now() - o.ts < 3 * 3600 * 1000) return { ...o.m, abrirK: o.k, volverCierra: false };
+    } catch (e) {}
+    return null;
+  });
+  _mjMisaActual = m;
+  useEffect(() => {
+    _mjAbrirMisa = setM;
+    return () => {
+      _mjAbrirMisa = null;
+      _mjMisaActual = null;
+    };
+  }, []);
+  if (!m) return null;
+  const { abrirK, volverCierra, ...guardar } = m;
+  return createPortal(
+    <ModoMisa
+      {...m}
+      onCambio={(k) => mjGuardarMisaAbierta(guardar, k)}
+      onSalir={() => {
+        mjGuardarMisaAbierta(null);
+        setM(null);
+      }}
+    />,
+    document.body
+  );
+}
+
 function AccesoModoMisaOffline() {
   const [abierto, setAbierto] = useState(false);
-  const [sel, setSel] = useState(null);
   const datos = mjLeerPautasOffline();
   // Listas de ensayo guardadas en el teléfono (Modo Ensayo sin conexión)
   const ensayos = mjLeerEnsayosOffline().listas.filter((l) => mjEnsEnFecha(l));
   if (!datos.pautas.length && !ensayos.length) return null;
   const fmt = (p) => new Date(p.fecha + "T00:00:00").toLocaleDateString("es-CL", { weekday: "long", day: "numeric", month: "long" });
   const unico = datos.pautas.length + ensayos.length === 1;
-  const p = sel ? (sel.__ens ? null : sel) : unico && datos.pautas.length ? datos.pautas[0] : null;
-  const ens = sel ? (sel.__ens ? sel : null) : unico && ensayos.length ? ensayos[0] : null;
+  const entrar = (x) => {
+    setAbierto(false);
+    if (x.__ens) mjAbrirMisa({ ensayo: true, pauta: { id: x.id, titulo: x.titulo, notas: x.notas, hora: x.hora, lugar: x.lugar }, canciones: x.canciones || [], fecha: mjEnsFechaModo(x) });
+    else mjAbrirMisa({ pauta: x, canciones: x.canciones || [], fecha: fmt(x) });
+  };
   const nombreBoton = !datos.pautas.length ? "Modo Ensayo" : ensayos.length ? "Modo Misa · Ensayo" : "Modo Misa";
   return (
     <>
-      <button onClick={() => setAbierto(true)} style={{ position: "fixed", left: "50%", transform: "translateX(-50%)", bottom: 22, zIndex: 3000, display: "inline-flex", alignItems: "center", gap: 11, height: 52, padding: "0 22px 0 9px", border: "none", background: "#fff", color: "#14305a", borderRadius: 999, cursor: "pointer", fontFamily: "var(--font-sans, 'Plus Jakarta Sans', Inter, system-ui, sans-serif)", whiteSpace: "nowrap", textAlign: "left", boxShadow: "0 12px 32px rgba(5,15,40,.38), 0 0 0 1px rgba(255,255,255,.6)" }}>
+      <button onClick={() => (unico ? entrar(datos.pautas.length ? datos.pautas[0] : { ...ensayos[0], __ens: true }) : setAbierto(true))} style={{ position: "fixed", left: "50%", transform: "translateX(-50%)", bottom: 22, zIndex: 3000, display: "inline-flex", alignItems: "center", gap: 11, height: 52, padding: "0 22px 0 9px", border: "none", background: "#fff", color: "#14305a", borderRadius: 999, cursor: "pointer", fontFamily: "var(--font-sans, 'Plus Jakarta Sans', Inter, system-ui, sans-serif)", whiteSpace: "nowrap", textAlign: "left", boxShadow: "0 12px 32px rgba(5,15,40,.38), 0 0 0 1px rgba(255,255,255,.6)" }}>
         <span style={{ width: 34, height: 34, borderRadius: "50%", background: "linear-gradient(135deg,#1e3a5f,#3f7cc8)", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
           <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v16H6.5A2.5 2.5 0 0 0 4 21.5z" /><path d="M4 21.5V5.5" /></svg>
         </span>
@@ -17478,22 +17675,20 @@ function AccesoModoMisaOffline() {
           <span style={{ fontSize: 11.5, fontWeight: 500, color: "#64748b", marginTop: 2 }}>Sin conexión · {datos.pautas.length ? "pauta guardada" : "lista guardada"}</span>
         </span>
       </button>
-      {abierto && p && createPortal(<ModoMisa pauta={p} canciones={p.canciones || []} fecha={fmt(p)} sinRed={!navigator.onLine} onSalir={() => { setAbierto(false); setSel(null); }} />, document.body)}
-      {abierto && ens && createPortal(<ModoMisa ensayo pauta={{ id: ens.id, titulo: ens.titulo, notas: ens.notas, hora: ens.hora, lugar: ens.lugar }} canciones={ens.canciones || []} fecha={mjEnsFechaModo(ens)} sinRed={!navigator.onLine} onSalir={() => { setAbierto(false); setSel(null); }} />, document.body)}
-      {abierto && !p && !ens &&
+      {abierto &&
         createPortal(
           <div style={{ position: "fixed", inset: 0, zIndex: 4000, background: "#f4f6fa", overflowY: "auto", fontFamily: "var(--font-sans, Inter, system-ui, -apple-system, Segoe UI, sans-serif)", padding: 16 }}>
             <button onClick={() => setAbierto(false)} style={{ border: "1px solid #e6ebf2", background: "#fff", borderRadius: 999, padding: "9px 15px", fontSize: 14, fontWeight: 700, cursor: "pointer", fontFamily: "inherit" }}>‹ Volver</button>
             <div style={{ fontSize: 24, fontWeight: 800, margin: "16px 0 12px", color: "#0f1b2d" }}>{datos.pautas.length ? (ensayos.length ? "Elige la misa o el ensayo" : "Elige la misa") : "Elige el ensayo"}</div>
             {ensayos.map((x) => (
-              <div key={x.id} onClick={() => setSel({ ...x, __ens: true })} style={{ background: "#fff", border: "1px solid #e6ebf2", borderRadius: 16, padding: "14px 16px", marginBottom: 10, cursor: "pointer" }}>
+              <div key={x.id} onClick={() => entrar({ ...x, __ens: true })} style={{ background: "#fff", border: "1px solid #e6ebf2", borderRadius: 16, padding: "14px 16px", marginBottom: 10, cursor: "pointer" }}>
                 <div style={{ fontSize: 11, fontWeight: 800, letterSpacing: "0.12em", textTransform: "uppercase", color: "#2f5d9a" }}>Ensayo</div>
                 <div style={{ fontSize: 16, fontWeight: 800, color: "#0f1b2d" }}>{x.titulo || "Ensayo"}</div>
                 <div style={{ fontSize: 13, color: "#6b7686", textTransform: x.fecha ? "capitalize" : "none" }}>{x.fecha ? fmt(x) + " · " : ""}{(x.canciones || []).length} cantos</div>
               </div>
             ))}
             {datos.pautas.map((x) => (
-              <div key={x.id} onClick={() => setSel(x)} style={{ background: "#fff", border: "1px solid #e6ebf2", borderRadius: 16, padding: "14px 16px", marginBottom: 10, cursor: "pointer" }}>
+              <div key={x.id} onClick={() => entrar(x)} style={{ background: "#fff", border: "1px solid #e6ebf2", borderRadius: 16, padding: "14px 16px", marginBottom: 10, cursor: "pointer" }}>
                 <div style={{ fontSize: 16, fontWeight: 800, color: "#0f1b2d" }}>{x.titulo || "Misa"}</div>
                 <div style={{ fontSize: 13, color: "#6b7686", textTransform: "capitalize" }}>{fmt(x)}{x.hora ? ` · ${x.hora}` : ""}</div>
               </div>
@@ -17506,7 +17701,7 @@ function AccesoModoMisaOffline() {
 }
 
 // ── Modo Misa: la pauta publicada a pantalla completa, con las letras (PDF) leídas dentro de la app ──
-function ModoMisa({ pauta, canciones, fecha, onSalir, sinRed, publico, abrirK, volverCierra, ensayo, onElegido }) {
+function ModoMisa({ pauta, canciones, fecha, onSalir, sinRed, publico, abrirK, volverCierra, ensayo, onElegido, onCambio }) {
   const [enLinea, setEnLinea] = useState(typeof navigator === "undefined" ? true : navigator.onLine);
   useEffect(() => {
     const f = () => setEnLinea(navigator.onLine);
@@ -17568,6 +17763,20 @@ function ModoMisa({ pauta, canciones, fecha, onSalir, sinRed, publico, abrirK, v
       raiz.overscrollBehaviorX = prevX;
     };
   }, []);
+  useEffect(() => {
+    _mjModosAbiertos++;
+    mjMarcarEnMisa();
+    const t = setInterval(mjMarcarEnMisa, 60000);
+    return () => {
+      _mjModosAbiertos--;
+      mjMarcarEnMisa();
+      clearInterval(t);
+      mjSoltarPdfs();
+    };
+  }, []);
+  useEffect(() => {
+    if (onCambio) onCambio(abierta === null || !docs[abierta] ? null : docs[abierta].k);
+  }, [abierta]);
   const conPdf = docs.map((d, i) => (d.url ? i : -1)).filter((i) => i >= 0);
   const pos = abierta === null ? -1 : conPdf.indexOf(abierta);
   const ir = (n) => {
@@ -17576,10 +17785,14 @@ function ModoMisa({ pauta, canciones, fecha, onSalir, sinRed, publico, abrirK, v
   // Deja listos el canto anterior y el siguiente
   useEffect(() => {
     if (pos < 0) return;
-    [pos + 1, pos - 1].forEach((n) => {
-      const x = docs[conPdf[n]];
-      if (x) mjAbrirPdf(x.url).catch(() => {});
-    });
+    // Con una pausa: al pasar rápido varios cantos no se cargan todos los del camino
+    const t = setTimeout(() => {
+      [pos + 1, pos - 1].forEach((n) => {
+        const x = docs[conPdf[n]];
+        if (x) mjAbrirPdf(x.url).catch(() => {});
+      });
+    }, 450);
+    return () => clearTimeout(t);
   }, [pos]);
   // Deslizar con el dedo: izquierda = canto siguiente, derecha = canto anterior.
   // No se activa al hacer zoom con dos dedos, al bajar por la letra ni al mover una hoja ampliada (salvo que ya esté en el borde).
@@ -17713,11 +17926,16 @@ function PautaExpandida({ pautas, setSection, onCerrar, soloProxima, respaldar, 
   const elegida = pautaId ? pub.find((p) => p.id === pautaId) : null;
   const pauta =
     elegida || prox || pub.sort((a, b) => new Date(b.fecha) - new Date(a.fecha))[0];
-  const [modoMisa, setModoMisa] = useState(false);
-  const [modoDoc, setModoDoc] = useState(null);
   useEffect(() => {
     if (pauta && user) registrarVistaPauta(pauta, user, "inicio");
   }, [pauta && pauta.id, user && user.id]);
+  // Si la pauta cambia con el Modo Misa abierto, se actualiza ahí mismo sin cerrarlo
+  useEffect(() => {
+    const m = _mjMisaActual;
+    if (!pauta || !m || m.ensayo || m.pauta.id !== pauta.id) return;
+    const cs = mjCancionesDe(pauta);
+    if (JSON.stringify(cs) !== JSON.stringify(m.canciones)) mjAbrirMisa({ ...m, canciones: cs });
+  }, [pauta && pauta.canciones]);
   if (!pauta || (soloProxima && !prox))
     return (
       <div style={{ marginTop: 10, padding: 14, borderRadius: 14, background: "#f5f8fd", border: "1px solid #dbe4f0", fontSize: 13, color: "#64748b" }}>
@@ -17736,6 +17954,14 @@ function PautaExpandida({ pautas, setSection, onCerrar, soloProxima, respaldar, 
     day: "numeric",
     month: "long",
   });
+  const abrirMisa = (k) =>
+    mjAbrirMisa({
+      pauta: { id: pauta.id, titulo: pauta.titulo, fecha: pauta.fecha, hora: pauta.hora, lugar: pauta.lugar, notas: pauta.notas, guion_url: pauta.guion_url },
+      canciones,
+      fecha,
+      abrirK: k || null,
+      volverCierra: !!k,
+    });
   const th = { textAlign: "left", fontSize: 10, fontWeight: 700, letterSpacing: "0.08em", textTransform: "uppercase", color: "#64748b", padding: "6px 8px", borderBottom: "1px solid #e2e8f0" };
   const td = { padding: "7px 8px", fontSize: 12.5, color: "#1e293b", borderBottom: "1px solid #eef2f7", verticalAlign: "top" };
   const ico = (d) => (
@@ -17744,7 +17970,6 @@ function PautaExpandida({ pautas, setSection, onCerrar, soloProxima, respaldar, 
   const chip = { display: "inline-flex", alignItems: "center", gap: 6, background: "rgba(255,255,255,.14)", border: "1px solid rgba(255,255,255,.18)", borderRadius: 999, padding: "5px 11px", fontSize: 12.5, fontWeight: 600 };
   return (
     <div style={{ marginTop: 10, background: "#fff", border: "1px solid #e1e9f4", borderRadius: 22, overflow: "hidden", boxShadow: "0 1px 2px rgba(15,39,68,.05), 0 16px 40px rgba(30,58,95,.14)", fontFamily: "var(--font-sans)" }}>
-      {modoMisa && createPortal(<ModoMisa pauta={pauta} canciones={canciones} fecha={fecha} abrirK={modoDoc} volverCierra={!!modoDoc} onSalir={() => { setModoMisa(false); setModoDoc(null); }} />, document.body)}
       <div style={{ position: "relative", background: "linear-gradient(135deg,#17345c 0%,#2a5a9c 62%,#3f7cc8 100%)", color: "#fff", padding: "20px 20px 18px", overflow: "hidden" }}>
         <div style={{ position: "absolute", right: -70, top: -90, width: 260, height: 260, borderRadius: "50%", background: "radial-gradient(circle,rgba(255,255,255,.2),transparent 68%)", pointerEvents: "none" }} />
         <div style={{ position: "relative", display: "flex", alignItems: "flex-start", gap: 12 }}>
@@ -17763,7 +17988,7 @@ function PautaExpandida({ pautas, setSection, onCerrar, soloProxima, respaldar, 
           </button>
         </div>
         <div style={{ position: "relative", display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center", marginTop: 14 }}>
-          <button onClick={() => setModoMisa(true)} style={{ display: "inline-flex", alignItems: "center", gap: 7, height: 34, padding: "0 16px", border: "none", borderRadius: 999, background: "#fff", color: "#1e3a5f", fontSize: 13, fontWeight: 800, cursor: "pointer", fontFamily: "var(--font-sans)", boxShadow: "0 2px 8px rgba(8,20,45,.25)" }}>
+          <button onClick={() => abrirMisa()} style={{ display: "inline-flex", alignItems: "center", gap: 7, height: 34, padding: "0 16px", border: "none", borderRadius: 999, background: "#fff", color: "#1e3a5f", fontSize: 13, fontWeight: 800, cursor: "pointer", fontFamily: "var(--font-sans)", boxShadow: "0 2px 8px rgba(8,20,45,.25)" }}>
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v16H6.5A2.5 2.5 0 0 0 4 21.5z" /><path d="M4 21.5V5.5" /></svg>
             Modo Misa
           </button>
@@ -17798,7 +18023,7 @@ function PautaExpandida({ pautas, setSection, onCerrar, soloProxima, respaldar, 
                   </span>
                   <span>
                     {c.url_letra && /^https?:/i.test(c.url_letra) ? (
-                      <button type="button" onClick={() => { setModoDoc("c" + i); setModoMisa(true); }} title="Ver letra (PDF)" aria-label="Ver letra (PDF)" style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", width: 40, height: 40, borderRadius: 10, border: "none", background: "transparent", cursor: "pointer", padding: 0 }}><IconoPdf size={24} /></button>
+                      <button type="button" onClick={() => abrirMisa("c" + i)} title="Ver letra (PDF)" aria-label="Ver letra (PDF)" style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", width: 40, height: 40, borderRadius: 10, border: "none", background: "transparent", cursor: "pointer", padding: 0 }}><IconoPdf size={24} /></button>
                     ) : (
                       <span style={{ color: "#cbd5e1" }}>—</span>
                     )}
@@ -25565,30 +25790,56 @@ function YoutubeEmbed({ url }) {
 // Reconstruye el layout de acordes-sobre-letra usando coordenadas X/Y
 // ── Modo sin conexión: PDF en IndexedDB + pauta en localStorage ──
 const MJ_PAUTA_KEY = "mj_modomisa_v1";
+let _mjIdbCon = null; // una sola conexión (antes se abría una por cada PDF y nunca se cerraba)
 function mjIdb() {
-  return new Promise((res, rej) => {
+  if (_mjIdbCon) return _mjIdbCon;
+  const con = new Promise((res, rej) => {
     try {
       const rq = indexedDB.open("mj_offline", 1);
       rq.onupgradeneeded = () => rq.result.createObjectStore("pdfs");
-      rq.onsuccess = () => res(rq.result);
+      rq.onsuccess = () => {
+        const db = rq.result;
+        db.onclose = () => (_mjIdbCon = null);
+        db.onversionchange = () => {
+          _mjIdbCon = null;
+          db.close();
+        };
+        res(db);
+      };
       rq.onerror = () => rej(rq.error);
     } catch (e) {
       rej(e);
     }
   });
+  _mjIdbCon = con;
+  setTimeout(() => {
+    let lista = false;
+    con.then(() => (lista = true)).catch(() => {});
+    setTimeout(() => !lista && _mjIdbCon === con && (_mjIdbCon = null), 0);
+  }, 5000);
+  con.catch(() => _mjIdbCon === con && (_mjIdbCon = null));
+  return con;
+}
+// iPhone corta la conexión al volver del reposo: en ese caso se abre de nuevo
+async function mjIdbTx(modo) {
+  try {
+    return (await mjIdb()).transaction("pdfs", modo);
+  } catch (e) {
+    _mjIdbCon = null;
+    return (await mjIdb()).transaction("pdfs", modo);
+  }
 }
 async function mjIdbGet(k) {
-  const db = await mjIdb();
+  const t = await mjIdbTx("readonly");
   return new Promise((res, rej) => {
-    const r = db.transaction("pdfs").objectStore("pdfs").get(k);
+    const r = t.objectStore("pdfs").get(k);
     r.onsuccess = () => res(r.result || null);
     r.onerror = () => rej(r.error);
   });
 }
 async function mjIdbPut(k, v) {
-  const db = await mjIdb();
+  const t = await mjIdbTx("readwrite");
   return new Promise((res, rej) => {
-    const t = db.transaction("pdfs", "readwrite");
     t.objectStore("pdfs").put(v, k);
     t.oncomplete = () => res(true);
     t.onerror = () => rej(t.error);
@@ -37760,7 +38011,7 @@ function useEnsConv(user) {
     const cargarConv = () =>
       mjCargarConvocatorias()
         .then((c) => vivo && setConv(c))
-        .catch(() => vivo && setConv({ conv: {}, resp: {} }));
+        .catch(() => vivo && setConv((x) => x || { conv: {}, resp: {} }));
     cargarConv();
     const h = (e) => {
       const d = (e && e.detail) || {};
@@ -57378,9 +57629,12 @@ function AppPrincipal() {
     };
   }, []);
   return (
-    <ErrorBoundary>
-      <AppInner />
-    </ErrorBoundary>
+    <>
+      <ErrorBoundary>
+        <AppInner />
+      </ErrorBoundary>
+      <AnfitrionModoMisa />
+    </>
   );
 }
 
