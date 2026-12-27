@@ -42249,15 +42249,10 @@ async function crAvisarFoto(m, cambio) {
   await sendPushToUsers(ids, cambio ? "Cambio de foto de credencial 📷" : "Nueva foto de credencial 📷", `${quien} ${cambio ? "cambió" : "subió"} su foto. Revísala en Credenciales.`);
 }
 const CR_CSS = `
-.crd-full{position:fixed;inset:0;z-index:9800;background:linear-gradient(#ececef,#dcdde1);overflow:hidden;display:flex;align-items:center;justify-content:center;box-sizing:border-box;padding-top:calc(env(safe-area-inset-top) + var(--mm)*12);animation:crdIn .28s ease}
+.crd-full{position:fixed;inset:0;z-index:9800;background:linear-gradient(#ececef,#dcdde1);overflow:hidden;display:flex;align-items:flex-start;justify-content:center;box-sizing:border-box;padding-top:max(calc(env(safe-area-inset-top) + 66px),var(--top));animation:crdIn .28s ease}
 @keyframes crdIn{from{opacity:0}to{opacity:1}}
-@keyframes crdCae{from{transform:translateY(-40px) rotate(-1.2deg)}60%{transform:translateY(0) rotate(.5deg)}to{transform:none}}
-@media(prefers-reduced-motion:reduce){.crd-full,.crd-cuelga{animation:none!important}}
-.crd-cuelga{position:relative;flex-shrink:0;transform-origin:50% -60vh;animation:crdCae .6s cubic-bezier(.3,.7,.3,1)}
-.crd-cuelga .crd{margin:0;box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.9),0 0 0 1px rgba(0,0,0,.09),0 30px 60px rgba(0,0,0,.2),0 4px 10px rgba(0,0,0,.08)}
-.crd-cinta{position:absolute;left:calc(50% - var(--mm)*3.1);bottom:calc(100% + var(--mm)*4);width:calc(var(--mm)*6.2);height:100vh;background:linear-gradient(90deg,#a98144,#cfae74 22%,#c39d5e 50%,#cfae74 78%,#a37b3f);box-shadow:0 8px 16px rgba(0,0,0,.12)}
-.crd-gancho{position:absolute;left:calc(50% - var(--mm)*1.3);top:calc(var(--mm)*-3.2);width:calc(var(--mm)*2.6);height:calc(var(--mm)*6.6);box-sizing:border-box;border:calc(var(--mm)*0.6) solid #a9adb3;border-radius:calc(var(--mm)*1.4);box-shadow:inset 0 0 0 1px #85898f,0 0 0 1px #85898f,0 4px 6px rgba(0,0,0,.18)}
-.crd-broche{position:absolute;left:calc(50% - var(--mm)*3.7);top:calc(var(--mm)*-5.2);width:calc(var(--mm)*7.4);height:calc(var(--mm)*2.2);border-radius:calc(var(--mm)*0.7);background:linear-gradient(#fdfdfd,#b9bcc1 45%,#8c9096 55%,#d7d9dc);box-shadow:0 3px 6px rgba(0,0,0,.25)}
+@media(prefers-reduced-motion:reduce){.crd-full{animation:none}}
+.crd-full .crd{flex-shrink:0;margin:0;box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.9),0 0 0 1px rgba(0,0,0,.09),0 30px 60px rgba(0,0,0,.2),0 4px 10px rgba(0,0,0,.08)}
 .crd-x{position:absolute;top:calc(env(safe-area-inset-top) + 12px);right:12px;width:46px;height:46px;border:none;border-radius:50%;background:rgba(255,255,255,.82);color:#1d1d1f;display:flex;align-items:center;justify-content:center;cursor:pointer;z-index:2}
 .crd-btn{width:100%;box-sizing:border-box;display:flex;align-items:center;gap:13px;border:1px solid #e4dccb;border-radius:18px;background:linear-gradient(100deg,#fff 55%,#fbf6ea);padding:11px 14px;margin-bottom:14px;font:inherit;font-family:var(--font-sans);text-align:left;cursor:pointer;color:#0f1b2d;box-shadow:0 4px 14px rgba(20,40,63,.05)}
 .crd-mini{position:relative;width:32px;height:46px;border-radius:6px;overflow:hidden;flex-shrink:0;background:#fff;box-shadow:0 0 0 1px #ddd3bf,0 4px 10px rgba(20,40,63,.14)}
@@ -42648,7 +42643,7 @@ function FotoCredencialEditor({ m, anterior, onListo }) {
 // ── Credencial digital: botón en el inicio que la abre a pantalla completa ──
 // La foto queda guardada en el teléfono para poder mostrarla aunque no haya señal (capilla).
 function CredencialPantalla({ m, foto, onCerrar }) {
-  const medir = () => Math.min(window.innerWidth * 0.915, (window.innerHeight * 54) / 106); // deja espacio arriba para la cinta
+  const medir = () => Math.min(window.innerWidth * 0.94, ((window.innerHeight - 82) * 54) / 86); // deja espacio arriba para el botón de cerrar
   const [ancho, setAncho] = useState(medir);
   const [qr, setQr] = useState("");
   useEffect(() => {
@@ -42662,14 +42657,9 @@ function CredencialPantalla({ m, foto, onCerrar }) {
     };
   }, []);
   return createPortal(
-    <div className="crd-full" role="dialog" aria-modal="true" aria-label="Credencial digital" style={{ "--mm": `${ancho / 54}px` }}>
+    <div className="crd-full" role="dialog" aria-modal="true" aria-label="Credencial digital" style={{ "--mm": `${ancho / 54}px`, "--top": `${Math.max(0, (window.innerHeight - (ancho * 86) / 54) / 2)}px` }}>
       <style>{CR_CSS}</style>
-      <div className="crd-cuelga">
-        <div className="crd-cinta" />
-        <CredencialCoro m={m} ancho={ancho} onQr={setQr} src={foto} />
-        <div className="crd-gancho" />
-        <div className="crd-broche" />
-      </div>
+      <CredencialCoro m={m} ancho={ancho} onQr={setQr} src={foto} />
       {qr && (
         <button type="button" className="crd-qrg" onClick={() => setQr("")}>
           <CrQr codigo={qr} />
@@ -43268,11 +43258,11 @@ function AdminCredenciales({ members }) {
 // Las crea el admin y las envía como imagen. config "apoyo_cred_<código>" = { n: nombre, r: [cargos], en } · eliminada: { baja: true, n, en }
 const AP_PRE = "apoyo_cred_";
 const AP_CARGOS = ["Soprano", "Contralto", "Tenor", "Bajo", "Percusión", "Guitarra", "Teclado", "Bajo eléctrico", "Violín", "Flauta"];
-// Imagen vertical de teléfono: la tarjeta colgando de una cinta plateada (la de los integrantes es dorada), sin foto y con el logo grande
+// Imagen vertical de teléfono: la tarjeta completa, sin foto y con el logo grande
 function apDibujar(cv, { n, r, c }, logo) {
   const { g, letra, medir, caja, tarjeta, logo: ponerLogo, material, centrado, panel } = crLienzo(cv, 86, 1080 / 59, 0);
   cv.width = 1080; // cambiar el tamaño reinicia el lienzo
-  cv.height = Math.round((1080 / 59) * 119);
+  cv.height = Math.round((1080 / 59) * 91);
   const px = 1080 / 59;
   g.imageSmoothingQuality = "high";
   const grad = (x0, y0, x1, y1, pasos) => {
@@ -43280,29 +43270,20 @@ function apDibujar(cv, { n, r, c }, logo) {
     pasos.forEach(([q, a]) => d.addColorStop(q, a));
     return d;
   };
-  g.setTransform(px, 0, 0, px, 2.5 * px, 19 * px); // origen: esquina de la tarjeta
-  g.fillStyle = grad(0, -19, 0, 100, [[0, "#ececef"], [1, "#dcdde1"]]);
-  g.fillRect(-2.5, -19, 59, 119);
-  tarjeta(0, 0, 54, 86, 3.8, "#fff", 6);
+  g.setTransform(px, 0, 0, px, 2.5 * px, 2.5 * px); // origen: esquina de la tarjeta
+  g.fillStyle = grad(0, -2.5, 0, 88.5, [[0, "#ececef"], [1, "#dcdde1"]]);
+  g.fillRect(-2.5, -2.5, 59, 91);
+  tarjeta(0, 0, 54, 86, 3.8, "#fff", 2.4);
   caja(0, 0, 54, 86, 3.8);
   g.fillStyle = material();
   g.fill();
   g.strokeStyle = "rgba(0,0,0,.1)";
   g.lineWidth = 0.1;
   g.stroke();
-  // Ranura, gancho, cinta y broche
+  // Ranura
   caja(22, 2.2, 10, 1.7, 0.85);
   g.fillStyle = grad(0, 2.2, 0, 3.9, [[0, "#b4b7bc"], [0.5, "#d3d5d9"], [1, "#dcdee1"]]);
   g.fill();
-  tarjeta(23.9, -19, 6.2, 15, 0.01, grad(23.9, 0, 30.1, 0, [[0, "#8d939b"], [0.22, "#c0c5cc"], [0.5, "#aeb4bb"], [0.78, "#c0c5cc"], [1, "#878d95"]]), 1.6);
-  caja(26, -2.9, 2, 6, 1);
-  g.strokeStyle = "#85898f";
-  g.lineWidth = 0.75;
-  g.stroke();
-  g.strokeStyle = "#b3b7bd";
-  g.lineWidth = 0.5;
-  g.stroke();
-  tarjeta(23.3, -5.2, 7.4, 2.2, 0.7, grad(0, -5.2, 0, -3, [[0, "#fdfdfd"], [0.45, "#b9bcc1"], [0.55, "#8c9096"], [1, "#d7d9dc"]]), 0.7);
   // Datos
   centrado("Credencial", 10.2, 500, 2.1, "#6e6e73", 0);
   centrado("Apoyo del coro", 14, 700, 3.1, CR_TINTA, -0.02);
