@@ -12041,6 +12041,167 @@ function mjReiniciarPdfs() {
   } catch (e) {}
   _mjPdfWorker = null;
 }
+// Contenido del PDF: la copia guardada en el teléfono o, si no está, se descarga
+async function mjBytesPdf(url) {
+  const id = /(?:drive|docs)\.google\.com/i.test(url || "") ? driveIdEnsayo(url) : null;
+  const clave = id || url;
+  let buf = await mjConLimite(mjIdbGet(clave), 5000).catch(() => null);
+  if (buf) return { buf, clave, copia: null };
+  for (const f of id ? fuentesMultipista(url) : [url]) {
+    try {
+      buf = await mjConLimite(
+        fetch(f).then((rr) => (rr.ok && !/text\/html/i.test(rr.headers.get("content-type") || "") ? rr.arrayBuffer() : null)),
+        30000
+      );
+      if (buf) break;
+    } catch (e) {}
+  }
+  if (!buf) throw new Error("descarga");
+  return { buf, clave, copia: buf.slice(0) }; // recién bajado: se guarda solo si abre bien
+}
+
+// ── HOJAS LISTAS: cada canto queda guardado en el teléfono como imágenes ya dibujadas. ──
+// En la misa solo se muestran: no hay que descargar, ni abrir PDF, ni tener señal.
+const mjClaveHojas = (url) => "hojas1:" + mjClavePdf(url);
+const MJ_HOJA_ANCHO = 1600;
+const _mjHojasEnCurso = new Map();
+let _mjTurnoHojas = Promise.resolve(); // de a un canto, para no agotar la memoria
+async function mjDibujarHojas(url) {
+  const lib = await mjConLimite(cargarPdfJs(), 15000);
+  const { buf, clave, copia } = await mjBytesPdf(url);
+  if (!_mjPdfWorker || _mjPdfWorker.destroyed) _mjPdfWorker = new lib.PDFWorker();
+  const tarea = lib.getDocument({ data: buf, worker: _mjPdfWorker });
+  const c = document.createElement("canvas");
+  try {
+    const doc = await mjConLimite(tarea.promise, 20000);
+    if (copia) await mjIdbPut(clave, copia).catch(() => {});
+    const hojas = [];
+    for (let n = 1; n <= doc.numPages; n++) {
+      const pg = await mjConLimite(doc.getPage(n), 10000);
+      const b = pg.getViewport({ scale: 1 });
+      const vp = pg.getViewport({ scale: Math.min(MJ_HOJA_ANCHO / b.width, Math.sqrt(6e6 / (b.width * b.height))) });
+      c.width = Math.floor(vp.width);
+      c.height = Math.floor(vp.height);
+      await mjConLimite(pg.render({ canvasContext: c.getContext("2d"), viewport: vp }).promise, 30000);
+      const img = await new Promise((r) => c.toBlob(r, "image/jpeg", 0.86));
+      if (!img || !img.size) throw new Error("hoja vacía");
+      hojas.push({ w: c.width, h: c.height, img: await img.arrayBuffer() });
+      pg.cleanup();
+    }
+    const listo = { hojas };
+    await mjIdbPut(mjClaveHojas(url), listo).catch(() => {});
+    window.dispatchEvent(new Event("mj-hojas"));
+    return listo;
+  } catch (e) {
+    // Copia guardada dañada: se borra para volver a bajarla
+    if (e && e.name === "InvalidPDFException" && !copia) await mjIdbTx("readwrite").then((t) => t.objectStore("pdfs").delete(clave)).catch(() => {});
+    if (e instanceof TypeError) mjReiniciarPdfs(); // se quedó trabado
+    throw e;
+  } finally {
+    c.width = c.height = 0;
+    tarea.destroy().catch(() => {});
+  }
+}
+async function mjHojas(url) {
+  const ya = await mjConLimite(mjIdbGet(mjClaveHojas(url)), 5000).catch(() => null);
+  if (ya && ya.hojas && ya.hojas.length) return ya;
+  const k = mjClaveHojas(url);
+  if (!_mjHojasEnCurso.has(k)) {
+    const p = _mjTurnoHojas.then(() => mjConLimite(mjDibujarHojas(url), 120000)); // un canto trabado no detiene a los demás
+    _mjTurnoHojas = p.catch(() => {});
+    _mjHojasEnCurso.set(k, p);
+    p.catch(() => {}).then(() => _mjHojasEnCurso.delete(k));
+  }
+  return _mjHojasEnCurso.get(k);
+}
+async function mjTieneHojas(url) {
+  const t = await mjIdbTx("readonly");
+  return new Promise((res) => {
+    const r = t.objectStore("pdfs").count(mjClaveHojas(url));
+    r.onsuccess = () => res(r.result > 0);
+    r.onerror = () => res(false);
+  });
+}
+// Deja en el teléfono todos los cantos pedidos. Los que falten se vuelven a intentar solos hasta completarlos.
+const _mjPendHojas = new Set();
+let _mjGuardandoHojas = false;
+async function mjGuardarCantos(urls) {
+  (urls || []).forEach((u) => /^https?:/i.test(u || "") && _mjPendHojas.add(u));
+  if (_mjGuardandoHojas) return;
+  _mjGuardandoHojas = true;
+  try {
+    // Pide al teléfono que no borre estos datos cuando le falte espacio
+    if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+    let espera = 4000;
+    while (_mjPendHojas.size) {
+      for (const u of [..._mjPendHojas]) {
+        try {
+          if (!(await mjTieneHojas(u))) await mjHojas(u);
+          _mjPendHojas.delete(u);
+        } catch (e) {}
+        await new Promise((r) => setTimeout(r, 60)); // deja respirar a la pantalla
+      }
+      if (!_mjPendHojas.size) break;
+      await new Promise((r) => {
+        const t = setTimeout(fin, espera);
+        function fin() {
+          clearTimeout(t);
+          window.removeEventListener("online", fin);
+          r();
+        }
+        window.addEventListener("online", fin);
+      });
+      espera = Math.min(espera * 1.6, 60000);
+    }
+  } finally {
+    _mjGuardandoHojas = false;
+  }
+}
+// Borra las hojas de misas y ensayos que ya pasaron, para no llenar el teléfono
+async function mjLimpiarHojas() {
+  try {
+    const usar = new Set();
+    mjLeerPautasOffline().pautas.forEach((p) => [p.guion_url, ...(p.canciones || []).map((c) => c.url_letra)].forEach((u) => u && usar.add(mjClaveHojas(u))));
+    mjLeerEnsayosOffline().listas.forEach((l) => (l.canciones || []).forEach((c) => c.url_letra && usar.add(mjClaveHojas(c.url_letra))));
+    if (!usar.size || mjMisaAbierta()) return;
+    const t = await mjIdbTx("readwrite");
+    const st = t.objectStore("pdfs");
+    const r = st.getAllKeys();
+    r.onsuccess = () => r.result.forEach((k) => typeof k === "string" && k.startsWith("hojas1:") && !usar.has(k) && st.delete(k));
+  } catch (e) {}
+}
+// Cuántos de estos cantos están DE VERDAD en el teléfono
+function useCantosGuardados(urls) {
+  const lista = [...new Set((urls || []).filter((u) => /^https?:/i.test(u || "")))];
+  const clave = lista.join("|");
+  const [faltan, setFaltan] = useState(null);
+  useEffect(() => {
+    let vivo = true;
+    const ver = async () => {
+      try {
+        const r = await Promise.all(lista.map(mjTieneHojas));
+        if (vivo) setFaltan(lista.filter((_, i) => !r[i]));
+      } catch (e) {}
+    };
+    ver();
+    window.addEventListener("mj-hojas", ver);
+    return () => {
+      vivo = false;
+      window.removeEventListener("mj-hojas", ver);
+    };
+  }, [clave]);
+  return { total: lista.length, faltan, listos: faltan ? lista.length - faltan.length : 0 };
+}
+function EstadoCantos({ g }) {
+  if (!g.total || !g.faltan) return null;
+  const ok = !g.faltan.length;
+  return (
+    <span style={{ fontSize: 11.5, fontWeight: 700, color: ok ? "#166534" : "#92400e", background: ok ? "#dcfce7" : "#fef3c7", borderRadius: 999, padding: "6px 11px", whiteSpace: "nowrap" }}>
+      {ok ? `✓ ${g.total} de ${g.total} en este teléfono` : `Guardando ${g.listos} de ${g.total}…`}
+    </span>
+  );
+}
+
 function mjAbrirPdf(url) {
   const previo = _mjPdfs.get(url);
   if (previo) {
@@ -12051,25 +12212,7 @@ function mjAbrirPdf(url) {
   const x = { p: null, tarea: null, fuera: false };
   x.p = (async () => {
     const lib = await mjConLimite(cargarPdfJs(), 15000);
-    const id = /(?:drive|docs)\.google\.com/i.test(url || "") ? driveIdEnsayo(url) : null;
-    const clave = id || url;
-    // 1) copia guardada en el teléfono (sirve sin internet)  2) descarga y se guarda
-    let buf = await mjConLimite(mjIdbGet(clave), 5000).catch(() => null);
-    let copia = null; // recién bajado: se guarda en el teléfono solo si abre bien
-    if (!buf) {
-      const fuentes = id ? fuentesMultipista(url) : [url];
-      for (const f of fuentes) {
-        try {
-          buf = await mjConLimite(
-            fetch(f).then((rr) => (rr.ok && !/text\/html/i.test(rr.headers.get("content-type") || "") ? rr.arrayBuffer() : null)),
-            20000
-          );
-          if (buf) break;
-        } catch (e) {}
-      }
-      if (!buf) throw new Error("descarga");
-      copia = buf.slice(0);
-    }
+    const { buf, clave, copia } = await mjBytesPdf(url);
     if (x.fuera) throw new Error("ya no se necesita");
     if (!_mjPdfWorker || _mjPdfWorker.destroyed) _mjPdfWorker = new lib.PDFWorker();
     x.tarea = lib.getDocument({ data: buf, worker: _mjPdfWorker });
@@ -12094,7 +12237,7 @@ function mjAbrirPdf(url) {
 }
 
 // Visor de PDF propio: páginas con flechas, zoom y pantalla completa (pdf.js). Si algo falla, usa el visor de Drive.
-function VisorPDF({ url, nombre, semitonos = 0, onAcordes, barra, alto, pegado }) {
+function VisorPDF({ url, nombre, semitonos = 0, onAcordes, barra, alto, pegado, hojas }) {
   const [pdf, setPdf] = useState(null);
   const [pagina, setPagina] = useState(1);
   const [zoom, setZoom] = useState(100);
@@ -12134,7 +12277,8 @@ function VisorPDF({ url, nombre, semitonos = 0, onAcordes, barra, alto, pegado }
     }
     // La hoja anterior se mantiene hasta tener la nueva; solo si demora se muestra «Cargando»
     const espera = setTimeout(() => vivo && setPdf(null), 400);
-    mjAbrirPdf(url)
+    let otra = null;
+    (hojas ? mjHojas(url).then((x) => ({ numPages: x.hojas.length, hojas: x.hojas })) : mjAbrirPdf(url))
       .then((doc) => {
         clearTimeout(espera);
         if (!vivo) return;
@@ -12144,10 +12288,16 @@ function VisorPDF({ url, nombre, semitonos = 0, onAcordes, barra, alto, pegado }
       })
       .catch(() => {
         clearTimeout(espera);
-        if (vivo) alFallar(false);
+        if (!vivo) return;
+        // Modo Misa: nunca se rinde ni pide tocar nada; insiste solo hasta mostrar la letra
+        if (hojas) {
+          setPdf(null);
+          otra = setTimeout(() => setIntento((n) => n + 1), 2500);
+        } else alFallar(false);
       });
     return () => {
       vivo = false;
+      clearTimeout(otra);
       clearTimeout(espera);
     };
   }, [url, intento]);
@@ -12173,7 +12323,7 @@ function VisorPDF({ url, nombre, semitonos = 0, onAcordes, barra, alto, pegado }
     return () => document.removeEventListener("fullscreenchange", f);
   }, []);
   useEffect(() => {
-    if (!pdf || !ancho || !lienzo.current) return;
+    if (!pdf || pdf.hojas || !ancho || !lienzo.current) return;
     let tarea = null;
     let cancelado = false;
     let mostrada = false;
@@ -12240,6 +12390,15 @@ function VisorPDF({ url, nombre, semitonos = 0, onAcordes, barra, alto, pegado }
   useEffect(() => {
     if (marco.current) marco.current.scrollTop = 0;
   }, [pagina, pdf]);
+  // Hoja ya lista (imagen guardada)
+  const [foto, setFoto] = useState(null);
+  const hoja = pdf && pdf.hojas ? pdf.hojas[pagina - 1] : null;
+  useEffect(() => {
+    if (!hoja) return setFoto(null);
+    const u = URL.createObjectURL(new Blob([hoja.img], { type: "image/jpeg" }));
+    setFoto(u);
+    return () => URL.revokeObjectURL(u);
+  }, [hoja]);
   const total = pdf ? pdf.numPages : 1;
   const ir = (n) => setPagina(Math.max(1, Math.min(total, n)));
   const pantallaCompleta = () => {
@@ -12297,8 +12456,9 @@ function VisorPDF({ url, nombre, semitonos = 0, onAcordes, barra, alto, pegado }
       </div>
       {barra}
       <div ref={marco} style={{ background: "#e9ebef", overflow: "auto", padding: pegado ? 0 : 12, flex: 1, maxHeight: completa ? "none" : alto || "min(78vh, 760px)", minHeight: completa ? 0 : 420, textAlign: "center" }}>
-        {!pdf && <div style={{ padding: 60, color: "#8a8a90", fontSize: 13 }}>Cargando documento…</div>}
-        <canvas ref={lienzo} style={{ display: pdf ? "inline-block" : "none", boxShadow: "0 6px 24px rgba(18,22,29,.18)", background: "#fff" }} />
+        {!pdf && <div style={{ padding: 60, color: "#8a8a90", fontSize: 13 }}>{hojas && intento > 0 ? "Bajando esta letra… se abrirá sola." : "Cargando documento…"}</div>}
+        {hoja && foto && <img src={foto} alt={nombre || "Letra"} draggable={false} style={{ display: "inline-block", verticalAlign: "top", maxWidth: "none", width: Math.floor(((ancho || 360) - (pegado ? 0 : 24)) * (zoom / 100)), aspectRatio: `${hoja.w} / ${hoja.h}`, background: "#fff" }} />}
+        <canvas ref={lienzo} style={{ display: pdf && !pdf.hojas ? "inline-block" : "none", boxShadow: "0 6px 24px rgba(18,22,29,.18)", background: "#fff" }} />
       </div>
     </div>
   );
@@ -17774,6 +17934,12 @@ function ModoMisa({ pauta, canciones, fecha, onSalir, sinRed, publico, abrirK, v
       mjSoltarPdfs();
     };
   }, []);
+  // Todos los cantos quedan en el teléfono (si falta alguno se baja solo, sin tocar nada)
+  const urlsDocs = docs.map((x) => x.url).filter(Boolean);
+  const guardados = useCantosGuardados(publico ? [] : urlsDocs);
+  useEffect(() => {
+    if (!publico) mjGuardarCantos(urlsDocs);
+  }, [urlsDocs.join("|")]);
   useEffect(() => {
     if (onCambio) onCambio(abierta === null || !docs[abierta] ? null : docs[abierta].k);
   }, [abierta]);
@@ -17785,11 +17951,12 @@ function ModoMisa({ pauta, canciones, fecha, onSalir, sinRed, publico, abrirK, v
   // Deja listos el canto anterior y el siguiente
   useEffect(() => {
     if (pos < 0) return;
+    if (!publico) return; // los integrantes ya tienen todos los cantos guardados
     // Con una pausa: al pasar rápido varios cantos no se cargan todos los del camino
     const t = setTimeout(() => {
       [pos + 1, pos - 1].forEach((n) => {
         const x = docs[conPdf[n]];
-        if (x) mjAbrirPdf(x.url).catch(() => {});
+        if (x) mjHojas(x.url).catch(() => {});
       });
     }, 450);
     return () => clearTimeout(t);
@@ -17852,7 +18019,7 @@ function ModoMisa({ pauta, canciones, fecha, onSalir, sinRed, publico, abrirK, v
           </div>
           <div style={{ flex: 1, minHeight: 0 }}>
             {/* sin key: así se mantiene la pantalla completa al pasar de un canto a otro */}
-            <VisorPDF url={d.url} nombre={d.titulo} pegado alto="calc(100vh - 128px)" />
+            <VisorPDF hojas url={d.url} nombre={d.titulo} pegado alto="calc(100vh - 128px)" />
           </div>
         </div>
       ) : (
@@ -17864,12 +18031,7 @@ function ModoMisa({ pauta, canciones, fecha, onSalir, sinRed, publico, abrirK, v
               </button>
             )}
             <div style={{ fontSize: 12, fontWeight: 800, letterSpacing: "0.14em", textTransform: "uppercase", color: ACC, flex: 1 }}>{publico ? "Cantos de la Misa" : ensayo ? "Modo Ensayo" : "Modo Misa"}</div>
-            {!publico && offline && (
-              <span style={{ fontSize: 11.5, fontWeight: 700, color: "#92400e", background: "#fef3c7", borderRadius: 999, padding: "6px 11px" }}>Sin conexión · guardado</span>
-            )}
-            {!publico && !offline && (ensayo ? mjLeerEnsayosOffline().listas : mjLeerPautasOffline().pautas).some((x) => x.id === pauta.id) && (
-              <span style={{ fontSize: 11.5, fontWeight: 700, color: "#166534", background: "#dcfce7", borderRadius: 999, padding: "6px 11px" }}>✓ Disponible sin conexión</span>
-            )}
+            {!publico && <EstadoCantos g={guardados} />}
           </div>
           <div style={{ padding: "20px 16px 8px" }}>
             <div style={{ fontSize: 28, fontWeight: 800, letterSpacing: "-0.03em", lineHeight: 1.1 }}>
@@ -17916,6 +18078,9 @@ function ModoMisa({ pauta, canciones, fecha, onSalir, sinRed, publico, abrirK, v
   );
 }
 
+function EstadoCantosPauta({ urls }) {
+  return <EstadoCantos g={useCantosGuardados(urls)} />;
+}
 function PautaExpandida({ pautas, setSection, onCerrar, soloProxima, respaldar, pautaId, user }) {
   const hoy = new Date();
   hoy.setHours(0, 0, 0, 0);
@@ -17954,6 +18119,7 @@ function PautaExpandida({ pautas, setSection, onCerrar, soloProxima, respaldar, 
     day: "numeric",
     month: "long",
   });
+  const urlsPauta = [pauta.guion_url, ...canciones.map((c) => c && c.url_letra)].filter(Boolean);
   const abrirMisa = (k) =>
     mjAbrirMisa({
       pauta: { id: pauta.id, titulo: pauta.titulo, fecha: pauta.fecha, hora: pauta.hora, lugar: pauta.lugar, notas: pauta.notas, guion_url: pauta.guion_url },
@@ -17988,6 +18154,7 @@ function PautaExpandida({ pautas, setSection, onCerrar, soloProxima, respaldar, 
           </button>
         </div>
         <div style={{ position: "relative", display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center", marginTop: 14 }}>
+          <EstadoCantosPauta urls={urlsPauta} />
           <button onClick={() => abrirMisa()} style={{ display: "inline-flex", alignItems: "center", gap: 7, height: 34, padding: "0 16px", border: "none", borderRadius: 999, background: "#fff", color: "#1e3a5f", fontSize: 13, fontWeight: 800, cursor: "pointer", fontFamily: "var(--font-sans)", boxShadow: "0 2px 8px rgba(8,20,45,.25)" }}>
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v16H6.5A2.5 2.5 0 0 0 4 21.5z" /><path d="M4 21.5V5.5" /></svg>
             Modo Misa
@@ -25914,6 +26081,8 @@ async function mmPrepararOffline(pautas, onProg) {
   try {
     localStorage.setItem(MJ_PAUTA_KEY, JSON.stringify({ pautas: lista, ts: Date.now(), fallas }));
   } catch (e) {}
+  mjLimpiarHojas();
+  mjGuardarCantos(unicas);
   return { total: unicas.length, fallas };
 }
 
@@ -25964,6 +26133,7 @@ async function mjPrepararEnsayosOffline(listas) {
         }
       } catch (e) {}
     }
+    mjGuardarCantos(urls);
   } finally {
     _ensOffEnCurso = false;
   }
