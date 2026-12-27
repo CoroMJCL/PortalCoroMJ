@@ -42257,9 +42257,9 @@ const CR_CSS = `
 .crd-x{position:absolute;top:calc(env(safe-area-inset-top) + 12px);left:12px;width:46px;height:46px;border:none;border-radius:50%;background:#eef0f3;color:#22252a;display:flex;align-items:center;justify-content:center;cursor:pointer;z-index:2}
 .crd-btn{width:100%;box-sizing:border-box;display:flex;align-items:center;gap:13px;border:1px solid #e4dccb;border-radius:18px;background:linear-gradient(100deg,#fff 55%,#fbf6ea);padding:11px 14px;margin-bottom:14px;font:inherit;font-family:var(--font-sans);text-align:left;cursor:pointer;color:#0f1b2d;box-shadow:0 4px 14px rgba(20,40,63,.05)}
 .crd-mini{position:relative;width:32px;height:46px;border-radius:6px;overflow:hidden;flex-shrink:0;background:#fff;box-shadow:0 0 0 1px #ddd3bf,0 4px 10px rgba(20,40,63,.14)}
-.crd-mini i{position:absolute;left:3px;top:6px;width:19px;height:25px;background:#dfe5ed center 30%/cover}
-.crd-mini:before{content:"";position:absolute;left:22px;top:0;width:7px;height:31px;background:#bf9a5f}
-.crd-mini:after{content:"";position:absolute;left:3px;top:35px;width:15px;height:5px;background:#22252a}
+.crd-mini i{position:absolute;left:4px;top:5px;width:18px;height:24px;background:#dfe5ed center 30%/cover}
+.crd-mini:before{content:"";position:absolute;left:4px;top:32px;width:21px;height:3px;background:#14171c}
+.crd-mini:after{content:"";position:absolute;left:0;right:0;bottom:0;height:8px;background:#c8a45f}
 .crd-aut{display:flex;align-items:flex-start;gap:12px;text-align:left;margin-top:14px;padding:13px 14px;border:1px solid #e3e9f2;border-radius:14px;background:#f9fbfd;cursor:pointer}
 .crd-aut input{width:22px;height:22px;flex-shrink:0;margin:1px 0 0;accent-color:#1e3a5f}
 .crd-aut b{display:block;font-size:14px;font-weight:800;color:#0f1b2d}
@@ -42268,21 +42268,18 @@ const CR_CSS = `
 .crd-btn small{display:block;font-size:12.5px;color:#5b6779;margin-top:1px}
 .crd-btn em{font-style:normal;flex-shrink:0;border-radius:999px;background:#1e3a5f;color:#fff;font-size:13px;font-weight:800;padding:9px 15px}
 .crd{--e:0px;position:relative;width:calc(var(--mm)*54);height:calc(var(--mm)*86);box-sizing:border-box;margin:14px auto 0;background:#fff;border-radius:calc(var(--mm)*2.2);overflow:hidden;box-shadow:0 0 0 1px #e1e4e8,0 18px 40px rgba(20,30,45,.18);font-family:var(--font-sans);text-align:left;color:#22252a}
-.crd-foto{position:absolute;left:calc(var(--mm)*4.2);top:calc(var(--mm)*8.4 + var(--e)*.35);width:calc(var(--mm)*34.3);height:calc(var(--mm)*45.6);overflow:hidden;background:#e2e5e9}
+.crd-foto{position:absolute;left:calc(var(--mm)*4);top:calc(var(--mm)*7.5 + var(--e)*.36);width:calc(var(--mm)*32.4);height:calc(var(--mm)*43.2);overflow:hidden;background:#e2e5e9}
 .crd-foto>svg,.crd-foto>img.fija{width:100%;height:100%;display:block;object-fit:cover}
-.crd-franja{position:absolute;left:calc(var(--mm)*38.4);top:0;width:calc(var(--mm)*11.4);height:calc(var(--mm)*57 + var(--e)*.4);background:#bf9a5f}
-.crd-brazo{position:absolute;left:calc(var(--mm)*33);right:0;top:calc(var(--mm)*21.4 + var(--e)*.35);height:calc(var(--mm)*5.4);background:#bf9a5f}
-.crd-brazo:after{content:"";position:absolute;left:calc(var(--mm)*5.4);top:0;bottom:0;width:calc(var(--mm)*11.4);background:#fff}
-.crd-qr{position:absolute;left:calc(var(--mm)*38.4);top:calc(var(--mm)*59.4 + var(--e)*.45);width:calc(var(--mm)*11.4);height:calc(var(--mm)*11.4);padding:0;border:none;background:none;display:block}
+.crd-foto>img.fija{transform:scale(1.07)}
+.crd-logo{position:absolute;left:calc(var(--mm)*38.6);top:calc(var(--mm)*7.5 + var(--e)*.36);width:calc(var(--mm)*11.4);height:auto;display:block}
+.crd-qr{position:absolute;left:calc(var(--mm)*38.6);top:calc(var(--mm)*39.3 + var(--e)*.36);width:calc(var(--mm)*11.4);height:calc(var(--mm)*11.4);padding:0;border:none;background:none;display:block}
 .crd-qr svg{display:block;width:100%;height:100%}
 button.crd-qr{cursor:pointer}
-.crd-pie{position:absolute;left:calc(var(--mm)*4.1);top:calc(var(--mm)*56.6 + var(--e)*.45);width:calc(var(--mm)*32.4);font-size:calc(var(--mm)*5.2)}
-.crd-n1,.crd-n2{display:block;width:max-content;line-height:1.06;letter-spacing:-.03em;white-space:nowrap}
-.crd-n1{font-weight:400}
-.crd-n2{font-weight:800}
-.crd-c{display:block;margin-top:calc(var(--mm)*.8);font-size:calc(var(--mm)*2.7);font-weight:700;line-height:1.2;letter-spacing:-.01em;color:#8a6732}
-.crd-logo{position:absolute;left:calc(var(--mm)*4);bottom:calc(var(--mm)*3.2 + var(--e)*.1);height:calc(var(--mm)*9.2 + var(--e)*.2);width:auto;display:block}
-.crd-web{position:absolute;right:calc(var(--mm)*4.2);bottom:calc(var(--mm)*3.3 + var(--e)*.1);font-size:calc(var(--mm)*1.75);font-weight:600;line-height:1.4;letter-spacing:0;color:#4a4f57}
+.crd-pie{position:absolute;left:calc(var(--mm)*3.8);top:calc(var(--mm)*53.6 + var(--e)*.55);width:calc(var(--mm)*46.2);font-size:calc(var(--mm)*7.2);color:#0b0d10}
+.crd-n1,.crd-n2{display:block;width:max-content;line-height:1.05;letter-spacing:-.025em;white-space:nowrap;font-weight:800}
+.crd-barra{position:absolute;left:0;right:0;bottom:0;height:calc(var(--mm)*14 + var(--e)*.2);box-sizing:border-box;padding:0 calc(var(--mm)*4) calc(var(--e)*.04);display:flex;flex-direction:column;justify-content:center;background:#c8a45f;color:#0b0d10}
+.crd-barra small{font-size:calc(var(--mm)*2.5);font-weight:700;line-height:1.25;letter-spacing:0}
+.crd-barra b{font-size:calc(var(--mm)*5);font-weight:800;line-height:1.1;letter-spacing:-.02em;white-space:nowrap}
 .crd-qrg{position:absolute;inset:0;z-index:3;background:#fff;border:none;font:inherit;font-family:var(--font-sans);color:#0f1b2d;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:24px;cursor:pointer;padding:24px}
 .crd-qrg svg{width:min(76vw,56vh);height:auto}
 .crd-qrg b{font-size:18px;font-weight:800}
@@ -42463,9 +42460,9 @@ function CredencialCoro({ m, ancho = 280, onQr, children }) {
       const el = pie.current;
       if (!vivo || !el) return;
       const mm = ancho / 54;
-      el.style.fontSize = `${5.2 * mm}px`;
+      el.style.fontSize = `${7.2 * mm}px`;
       const largo = Math.max(...[...el.querySelectorAll(".crd-n1,.crd-n2")].map((x) => x.offsetWidth));
-      if (largo > el.clientWidth) el.style.fontSize = `${Math.floor(((5.2 * mm * el.clientWidth) / largo) * 100) / 100}px`;
+      if (largo > el.clientWidth) el.style.fontSize = `${Math.floor(((7.2 * mm * el.clientWidth) / largo) * 100) / 100}px`;
     };
     ajustar();
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(ajustar);
@@ -42482,15 +42479,15 @@ function CredencialCoro({ m, ancho = 280, onQr, children }) {
           <svg viewBox="0 0 60 80" aria-hidden="true"><circle cx="30" cy="33" r="12" fill="#c5ceda" /><path d="M6 80c0-17 10-28 24-28s24 11 24 28z" fill="#c5ceda" /></svg>
         )}
       </div>
-      <div className="crd-franja" />
-      <div className="crd-brazo" />
       <div className="crd-pie" ref={pie}>
         <span className="crd-n1">{n1}</span>
         <span className="crd-n2">{n2}</span>
-        <span className="crd-c">{rol}</span>
       </div>
       <img className="crd-logo" src="/logo-coro-mj-oficial.jpg" alt="Coro Misioneros de Jesús" />
-      <div className="crd-web">{CR_WEB}</div>
+      <div className="crd-barra">
+        {!esDirectorCoro(m) && <small>Integrante</small>}
+        <b>{rol}</b>
+      </div>
     </div>
   );
 }
@@ -42895,9 +42892,9 @@ function criImagen(src) {
     i.src = src;
   });
 }
-const CR_ORO = "#bf9a5f";
-const CR_PLATA = "#a9afb7";
-const CR_WEB = "www.coromisionerosdejesus.cl";
+const CR_ORO = "#c8a45f"; // integrantes
+const CR_PLATA = "#b9bfc7"; // apoyo
+const CR_TINTA = "#0b0d10";
 // Herramientas de dibujo en canvas. Medidas en unidades de la credencial (ancho = 54); px = píxeles por unidad; b = sangrado
 function crLienzo(cv, alto, px, b) {
   cv.width = Math.round((54 + b * 2) * px);
@@ -42924,13 +42921,15 @@ function crLienzo(cv, alto, px, b) {
     g.fillStyle = "#fff";
     g.fillRect(-b, -b, 54 + b * 2, alto + b * 2);
   };
-  // Franja vertical hasta "fin", cruzada por un brazo a la altura "y" (forman una cruz)
-  const franja = (color, fin, y) => {
+  // Franja de abajo: tipo de credencial y cargo, en letra oscura sobre color para leerla de lejos
+  const barra = (color, y, tipo, lineas, tam) => {
     g.fillStyle = color;
-    g.fillRect(38.4, -b, 11.4, fin + b);
-    g.fillRect(33, y, 21 + b, 5.4);
-    g.fillStyle = "#fff";
-    g.fillRect(38.4, y, 11.4, 5.4);
+    g.fillRect(-b, y, 54 + b * 2, alto - y + b);
+    const total = (tipo ? 3.1 : 0) + lineas.length * tam * 1.1;
+    let py = y + (alto - y - total) / 2;
+    if (tipo) texto(tipo, 4, py + 2.4, 700, 2.5, CR_TINTA);
+    if (tipo) py += 3.1;
+    lineas.forEach((t, k) => texto(t, 4, py + tam * 0.88 + k * tam * 1.1, 800, tam, CR_TINTA));
   };
   const logo = (img, x, y, h) => g.drawImage(img, x, y, (h * img.naturalWidth) / img.naturalHeight, h);
   const qr = (codigo, x, y, lado) => {
@@ -42944,42 +42943,36 @@ function crLienzo(cv, alto, px, b) {
   };
   // Nombre en dos líneas; se achica solo hasta caber en "ancho". Devuelve el tamaño usado
   const nombre = (n1, n2, x, y, max, ancho) => {
-    const largo = (peso, t) => {
-      letra(peso, max);
-      return medir(t, -0.03 * max);
-    };
-    const tam = Math.min(max, (max * ancho) / Math.max(largo(400, n1), largo(800, n2), 0.01));
-    g.fillStyle = "#22252a";
-    letra(400, tam);
-    escribir(n1, x, y + tam * 0.94, -0.03 * tam);
+    letra(800, max);
+    const tam = Math.min(max, (max * ancho) / Math.max(medir(n1, -0.025 * max), medir(n2, -0.025 * max), 0.01));
     letra(800, tam);
-    escribir(n2, x, y + tam * 2, -0.03 * tam);
+    g.fillStyle = CR_TINTA;
+    escribir(n1, x, y + tam * 0.94, -0.025 * tam);
+    escribir(n2, x, y + tam * 1.99, -0.025 * tam);
     return tam;
   };
-  return { g, letra, medir, texto, fondo, franja, logo, qr, nombre };
+  return { g, letra, medir, fondo, barra, logo, qr, nombre };
 }
 // Dibuja la credencial con las mismas medidas de CredencialCoro (ancho = 54)
 function criDibujar(cv, m, foto, logo, codigo) {
   const u = CRI_ANCHO / 54;
   const alto = CRI_ALTO / u;
-  const { g, letra, medir, texto, fondo, franja, logo: ponerLogo, qr, nombre } = crLienzo(cv, alto, (u * 400) / 25.4, CRI_SANGRE / u);
+  const { g, letra, medir, fondo, barra, logo: ponerLogo, qr, nombre } = crLienzo(cv, alto, (u * 400) / 25.4, CRI_SANGRE / u);
   fondo();
   g.save();
   g.beginPath();
-  g.rect(4.2, 8.4, 34.3, 45.6);
+  g.rect(4, 7.5, 32.4, 43.2);
   g.clip();
-  const e = Math.max(34.3 / foto.naturalWidth, 45.6 / foto.naturalHeight);
-  g.drawImage(foto, 4.2 + (34.3 - foto.naturalWidth * e) / 2, 8.4 + (45.6 - foto.naturalHeight * e) / 2, foto.naturalWidth * e, foto.naturalHeight * e);
+  const e = Math.max(32.4 / foto.naturalWidth, 43.2 / foto.naturalHeight) * 1.07; // 7% más: esconde bordes blancos de capturas
+  g.drawImage(foto, 4 + (32.4 - foto.naturalWidth * e) / 2, 7.5 + (43.2 - foto.naturalHeight * e) / 2, foto.naturalWidth * e, foto.naturalHeight * e);
   g.restore();
-  franja(CR_ORO, 57, 21.4);
-  qr(codigo, 38.4, 59.4, 11.4);
+  ponerLogo(logo, 38.6, 7.5, (11.4 * logo.naturalHeight) / logo.naturalWidth);
+  qr(codigo, 38.6, 39.3, 11.4);
   const [n1, ...resto] = mjNombreApellido(m.nombre).split(" ");
-  const tam = nombre(n1, resto.join(" "), 4.1, 56.6, 5.2, 32.4);
+  nombre(n1, resto.join(" "), 3.8, 53.6, 7.2, 46.2);
   const rol = crRol(m);
-  letra(700, 2.7);
-  texto(rol, 4.1, 56.6 + tam * 2.12 + 0.8 + 2.6, 700, Math.min(2.7, (2.7 * 32.4) / medir(rol)), "#8a6732");
-  ponerLogo(logo, 4, alto - 3.2 - 9.2, 9.2);
-  texto(CR_WEB, 49.8, alto - 3.9, 600, 1.75, "#4a4f57", true);
+  letra(800, 5);
+  barra(CR_ORO, alto - 14, esDirectorCoro(m) ? "" : "Integrante", [rol], Math.min(5, (5 * 46) / medir(rol)));
 }
 async function crLetras() {
   if (document.fonts && document.fonts.load) {
@@ -43194,35 +43187,32 @@ function AdminCredenciales({ members }) {
 // Las crea el admin y las envía como imagen. config "apoyo_cred_<código>" = { n: nombre, r: [cargos], en } · eliminada: { baja: true, n, en }
 const AP_PRE = "apoyo_cred_";
 const AP_CARGOS = ["Soprano", "Contralto", "Tenor", "Bajo", "Percusión", "Guitarra", "Teclado", "Bajo eléctrico", "Violín", "Flauta"];
-// Imagen vertical de teléfono (1080 x 1920), con franja plateada para distinguirla de la de los integrantes
+// Imagen vertical de teléfono (1080 x 1920), con franja gris para distinguirla de la de los integrantes
 function apDibujar(cv, { n, r, c }, logo) {
-  const { letra, medir, texto, fondo, franja, logo: ponerLogo, qr, nombre } = crLienzo(cv, 96, 20, 0);
+  const { letra, medir, fondo, barra, logo: ponerLogo, qr, nombre } = crLienzo(cv, 96, 20, 0);
   fondo();
-  franja(CR_PLATA, 63.5, 25);
-  ponerLogo(logo, 4.2, 10.5, 34);
+  ponerLogo(logo, 4, 8, 32);
+  qr(c, 34, 24, 16);
   const w = (n || "").trim().split(/\s+/).filter(Boolean);
   const corte = w.length > 3 ? 2 : 1;
   const n1 = w.slice(0, corte).join(" ") || "Nombre";
   const n2 = w.length ? w.slice(corte).join(" ") : "Apellido";
-  const tam = nombre(n1, n2, 4.1, 62.6, 5.4, 32.4);
+  nombre(n1, n2, 3.8, 52, 7.4, 46.2);
   // Cargos: máximo dos líneas (con muchos cargos, la letra se achica)
-  let t = 2.9;
+  let t = 5;
   let lineas;
   for (;;) {
-    letra(700, t);
+    letra(800, t);
     lineas = [];
     (r.length ? r : ["Cargo"]).forEach((x) => {
       const u = lineas.length ? `${lineas[lineas.length - 1]} · ${x}` : x;
-      if (lineas.length && medir(u) <= 32.4) lineas[lineas.length - 1] = u;
+      if (lineas.length && medir(u) <= 46) lineas[lineas.length - 1] = u;
       else lineas.push(x);
     });
-    if (t < 1.6 || (lineas.length <= 2 && lineas.every((x) => medir(x) <= 32.4))) break;
+    if (t < 1.6 || (lineas.length <= 2 && lineas.every((x) => medir(x) <= 46))) break;
     t -= 0.1;
   }
-  lineas.forEach((x, k) => texto(x, 4.1, 62.6 + tam * (n2 ? 2.12 : 1.06) + 3.6 + k * t * 1.3, 700, t, "#5c636d"));
-  qr(c, 38.4, 66.3, 11.4);
-  texto("Apoyo del coro", 49.8, 88.6, 700, 2.1, "#22252a", true);
-  texto(CR_WEB, 49.8, 91.6, 600, 1.75, "#4a4f57", true);
+  barra(CR_PLATA, 75, "Apoyo del coro", lineas, t);
 }
 const apNuevoCodigo = () => [...crypto.getRandomValues(new Uint8Array(6))].map((x) => CR_LETRAS[x % CR_LETRAS.length]).join("");
 function ApoyoFicha({ ini: inicial, onCerrar, onCambio }) {
