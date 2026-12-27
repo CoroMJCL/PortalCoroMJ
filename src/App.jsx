@@ -42249,16 +42249,22 @@ async function crAvisarFoto(m, cambio) {
   await sendPushToUsers(ids, cambio ? "Cambio de foto de credencial 📷" : "Nueva foto de credencial 📷", `${quien} ${cambio ? "cambió" : "subió"} su foto. Revísala en Credenciales.`);
 }
 const CR_CSS = `
-.crd-full{position:fixed;inset:0;z-index:9800;background:linear-gradient(#ececef,#dcdde1);overflow:hidden;display:flex;align-items:flex-start;justify-content:center;box-sizing:border-box;padding-top:max(calc(env(safe-area-inset-top) + 66px),var(--top));animation:crdIn .28s ease}
-@keyframes crdIn{from{opacity:0}to{opacity:1}}
+.crd-full{position:fixed;inset:0;z-index:9800;background:#e9ebef;display:flex;justify-content:center;animation:crdIn .28s ease}
+@keyframes crdIn{from{opacity:0;transform:scale(.97)}to{opacity:1;transform:none}}
 @media(prefers-reduced-motion:reduce){.crd-full{animation:none}}
-.crd-full .crd{flex-shrink:0;margin:0;box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.9),0 0 0 1px rgba(0,0,0,.09),0 30px 60px rgba(0,0,0,.2),0 4px 10px rgba(0,0,0,.08)}
-.crd-x{position:absolute;top:calc(env(safe-area-inset-top) + 12px);right:12px;width:46px;height:46px;border:none;border-radius:50%;background:rgba(255,255,255,.82);color:#1d1d1f;display:flex;align-items:center;justify-content:center;cursor:pointer;z-index:2}
+.crd-full .crd{width:var(--w);height:100%;margin:0;border-radius:0;box-shadow:none;flex-shrink:0}
+.crd-full .crd-foto,.crd-full .crd-lado{height:calc(100% - var(--mm)*40)}
+.crd-full .crd-foto img.fija{object-position:50% 35%}
+.crd-full .crd-pie{top:auto;bottom:calc(var(--mm)*5);width:calc(var(--mm)*26.5);display:flex;flex-direction:column;justify-content:center;height:calc(var(--mm)*31)}
+.crd-full .crd-c{font-size:calc(var(--mm)*3.7)}
+.crd-full .crd-ondas{height:calc(var(--mm)*40)}
+.crd-full .crd-logo{height:calc(var(--mm)*20);bottom:calc(var(--mm)*6.5)}
+.crd-x{position:absolute;top:calc(env(safe-area-inset-top) + 12px);right:12px;width:46px;height:46px;border:none;border-radius:50%;background:rgba(15,27,45,.55);color:#fff;display:flex;align-items:center;justify-content:center;cursor:pointer;z-index:2}
 .crd-btn{width:100%;box-sizing:border-box;display:flex;align-items:center;gap:13px;border:1px solid #e4dccb;border-radius:18px;background:linear-gradient(100deg,#fff 55%,#fbf6ea);padding:11px 14px;margin-bottom:14px;font:inherit;font-family:var(--font-sans);text-align:left;cursor:pointer;color:#0f1b2d;box-shadow:0 4px 14px rgba(20,40,63,.05)}
 .crd-mini{position:relative;width:32px;height:46px;border-radius:6px;overflow:hidden;flex-shrink:0;background:#fff;box-shadow:0 0 0 1px #ddd3bf,0 4px 10px rgba(20,40,63,.14)}
-.crd-mini i{position:absolute;left:8px;top:9px;width:16px;height:21px;border-radius:3px;background:#dfe5ed center 30%/cover}
-.crd-mini:before{content:"";position:absolute;left:11px;top:3px;width:10px;height:2.5px;border-radius:2px;background:#c9ccd1}
-.crd-mini:after{content:"";position:absolute;left:6px;right:6px;top:34px;height:3px;border-radius:2px;background:#1d1d1f;box-shadow:0 5px 0 -1px #c39d5e}
+.crd-mini i{position:absolute;right:0;top:0;width:23px;height:29px;border-bottom-left-radius:5px;background:#dfe5ed center 30%/cover}
+.crd-mini:before{content:"";position:absolute;left:0;right:0;top:0;height:3px;z-index:1;background:linear-gradient(100deg,#8f6b3a,#e7cf9f 40%,#94703c)}
+.crd-mini:after{content:"";position:absolute;left:0;right:0;bottom:0;height:3px;background:linear-gradient(100deg,#8f6b3a,#e7cf9f 40%,#94703c)}
 .crd-aut{display:flex;align-items:flex-start;gap:12px;text-align:left;margin-top:14px;padding:13px 14px;border:1px solid #e3e9f2;border-radius:14px;background:#f9fbfd;cursor:pointer}
 .crd-aut input{width:22px;height:22px;flex-shrink:0;margin:1px 0 0;accent-color:#1e3a5f}
 .crd-aut b{display:block;font-size:14px;font-weight:800;color:#0f1b2d}
@@ -42266,30 +42272,29 @@ const CR_CSS = `
 .crd-btn b{display:block;font-size:15.5px;font-weight:800;letter-spacing:-.01em}
 .crd-btn small{display:block;font-size:12.5px;color:#5b6779;margin-top:1px}
 .crd-btn em{font-style:normal;flex-shrink:0;border-radius:999px;background:#1e3a5f;color:#fff;font-size:13px;font-weight:800;padding:9px 15px}
-.crd{position:relative;width:calc(var(--mm)*54);height:calc(var(--mm)*86);box-sizing:border-box;margin:14px auto 0;background:linear-gradient(150deg,#fff 0%,#f4f4f6 34%,#fbfbfc 58%,#e9eaed 100%);border-radius:calc(var(--mm)*3.8);overflow:hidden;box-shadow:0 0 0 1px rgba(0,0,0,.09),0 18px 40px rgba(0,0,0,.16);font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display",Inter,system-ui,sans-serif;text-align:left;color:#1d1d1f;letter-spacing:0}
-.crd-ranura{position:absolute;left:calc(var(--mm)*22);top:calc(var(--mm)*2.2);width:calc(var(--mm)*10);height:calc(var(--mm)*1.7);border-radius:99px;background:#d3d5d9;box-shadow:inset 0 2px 4px rgba(0,0,0,.35),0 1px 0 #fff}
-.crd-logo{position:absolute;left:calc(var(--mm)*3.6);top:calc(var(--mm)*5.8);height:calc(var(--mm)*12.2);width:auto;display:block;mix-blend-mode:multiply}
-.crd-tit{position:absolute;right:calc(var(--mm)*3.8);top:calc(var(--mm)*8);text-align:right;font-size:calc(var(--mm)*2.1);font-weight:500;line-height:1.3;color:#6e6e73}
-.crd-tit b{display:block;font-size:calc(var(--mm)*3.1);font-weight:700;letter-spacing:-.02em;color:#1d1d1f}
-.crd-foto{position:absolute;left:calc(var(--mm)*13.1);top:calc(var(--mm)*20.4);width:calc(var(--mm)*27.8);height:calc(var(--mm)*37.1);box-sizing:border-box;border:calc(var(--mm)*0.7) solid #fff;border-radius:calc(var(--mm)*2.8);overflow:hidden;background:#e4e6ea;box-shadow:0 0 0 1px rgba(0,0,0,.08),0 calc(var(--mm)*1.4) calc(var(--mm)*3) rgba(0,0,0,.18)}
-.crd-foto>svg,.crd-foto>img.fija{width:100%;height:100%;display:block;object-fit:cover}
-.crd-foto>img.fija{transform:scale(1.07)}
-.crd-pie{position:absolute;left:calc(var(--mm)*3);right:calc(var(--mm)*3);top:calc(var(--mm)*59.4);height:calc(var(--mm)*5.75);font-size:calc(var(--mm)*5);display:flex;align-items:center;justify-content:center}
-.crd-n{flex-shrink:0;line-height:1.15;font-weight:700;letter-spacing:-.03em;white-space:nowrap}
-.crd-c{position:absolute;left:calc(var(--mm)*3);right:calc(var(--mm)*3);top:calc(var(--mm)*65.4);text-align:center;font-size:calc(var(--mm)*3);font-weight:600;line-height:1.2;letter-spacing:-.01em;color:#86632f}
-.crd-panel{position:absolute;left:calc(var(--mm)*2.6);right:calc(var(--mm)*2.6);bottom:calc(var(--mm)*2.6);height:calc(var(--mm)*12);box-sizing:border-box;padding:0 calc(var(--mm)*2) 0 calc(var(--mm)*1.4);display:flex;align-items:center;gap:calc(var(--mm)*2);background:#fff;border-radius:calc(var(--mm)*2.4);box-shadow:0 0 0 1px rgba(0,0,0,.06),0 2px 8px rgba(0,0,0,.05)}
-.crd-panel dl{flex:1;min-width:0;margin:0;font-size:calc(var(--mm)*1.8);line-height:1.3}
-.crd-panel dl div{display:flex;justify-content:space-between;gap:calc(var(--mm)*1);padding:calc(var(--mm)*0.75) 0}
-.crd-panel dl div+div{border-top:1px solid #e8e8ed}
-.crd-panel dt{color:#6e6e73}
-.crd-panel dd{margin:0;font-weight:600;text-align:right}
-.crd-qr{flex-shrink:0;width:calc(var(--mm)*9.4);height:calc(var(--mm)*9.4);padding:0;border:none;background:none;display:block}
+.crd{position:relative;width:calc(var(--mm)*54);height:calc(var(--mm)*86);box-sizing:border-box;margin:14px auto 0;background:linear-gradient(180deg,#fbfaf7 0%,#fff 70%);border-radius:calc(var(--mm)*3.2);overflow:hidden;box-shadow:0 0 0 1px #e4dfd4,0 2px 4px rgba(30,40,60,.08),0 18px 40px rgba(20,40,63,.2);font-family:var(--font-sans);text-align:left;color:#14233a}
+.crd-ondas{position:absolute;left:0;right:0;bottom:0;width:100%;height:calc(var(--mm)*36);pointer-events:none;-webkit-mask-image:radial-gradient(ellipse 34% 48% at 83% 63%,transparent 62%,#000 100%);mask-image:radial-gradient(ellipse 34% 48% at 83% 63%,transparent 62%,#000 100%)}
+.crd-lado{position:absolute;left:0;top:0;width:calc(var(--mm)*14);height:calc(var(--mm)*53.34);box-sizing:border-box;padding-top:calc(var(--mm)*15);display:flex;align-items:center;justify-content:center}
+.crd-lado span{writing-mode:vertical-rl;transform:rotate(180deg);white-space:nowrap;font-size:calc(var(--mm)*2);font-weight:700;letter-spacing:.09em;color:#1e3a5f}
+.crd-lado:after{content:"";position:absolute;right:calc(var(--mm)*1.6);top:calc(var(--mm)*17);bottom:calc(var(--mm)*4);width:calc(var(--mm)*.35);background:linear-gradient(180deg,#8f6b3a,#e7cf9f 45%,#b08a52 70%,#8f6b3a)}
+.crd-qr{position:absolute;left:calc(var(--mm)*2.2);top:calc(var(--mm)*3.6);width:calc(var(--mm)*9.6);height:calc(var(--mm)*9.6);padding:0;border:none;background:none;display:block}
 .crd-qr svg{display:block;width:100%;height:100%}
 button.crd-qr{cursor:pointer}
 .crd-qrg{position:absolute;inset:0;z-index:3;background:#fff;border:none;font:inherit;font-family:var(--font-sans);color:#0f1b2d;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:24px;cursor:pointer;padding:24px}
 .crd-qrg svg{width:min(76vw,56vh);height:auto}
 .crd-qrg b{font-size:18px;font-weight:800}
-.cr-marco{position:relative;margin:14px auto 0;border-radius:16px;overflow:hidden;background:#dfe5ee;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
+.crd-foto{position:absolute;right:0;top:0;width:calc(var(--mm)*40);height:calc(var(--mm)*53.34);border-bottom-left-radius:calc(var(--mm)*7);overflow:hidden;background:#e9edf2}
+.crd-foto>svg,.crd-foto>img.fija{width:100%;height:100%;display:block;object-fit:cover}
+.crd-foto>img.fija{transform:scale(1.07)}
+.crd-pie{position:absolute;left:calc(var(--mm)*4.6);top:calc(var(--mm)*57.6);width:calc(var(--mm)*28.5);font-size:calc(var(--mm)*4.4)}
+.crd-n1,.crd-n2{display:block;width:max-content;line-height:1.08;letter-spacing:-.025em;white-space:nowrap}
+.crd-n1{font-weight:700;color:#0f1b2d}
+.crd-n2{font-weight:800;color:#0f1b2d}
+.crd-c{display:block;margin-top:calc(var(--mm)*2.6);font-size:calc(var(--mm)*3.1);font-weight:800;line-height:1.2;color:#7d5a26}
+.crd-logo{position:absolute;right:calc(var(--mm)*3.6);bottom:calc(var(--mm)*5);height:calc(var(--mm)*17.5);width:auto;display:block;mix-blend-mode:multiply}
+.crd-filo{position:absolute;left:0;right:0;bottom:0;height:calc(var(--mm)*1.3);background:linear-gradient(100deg,#8f6b3a,#e7cf9f 28%,#b98f55 50%,#f0dcb2 72%,#94703c);pointer-events:none}
+.crd-filo.sup{top:0;bottom:auto}
+.cr-marco{position:absolute;inset:0;overflow:hidden;background:#dfe5ee;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
 .cr-marco img{position:absolute;max-width:none;pointer-events:none}
 .cr-guia{position:absolute;left:50%;top:13%;width:56%;height:56%;transform:translateX(-50%);border:2px dashed rgba(255,255,255,.9);border-radius:50%;pointer-events:none;box-shadow:0 0 0 1px rgba(15,39,68,.25)}
 .cr-zoom{display:flex;align-items:center;gap:10px;max-width:260px;margin:14px auto 0;font-size:12.5px;font-weight:700;color:#5b6779}
@@ -42304,6 +42309,11 @@ button.crd-qr{cursor:pointer}
 .cr-err{margin-top:12px;color:#a32a1f;font-size:13.5px;font-weight:700}
 `;
 // Credencial del coro: tarjeta vertical de 54 x 86 mm. Todas las medidas van en mm (--mm = ancho / 54).
+const CRD_ONDAS = Array.from({ length: 9 }, (_, k) => {
+  const y = 10 + k * 2.4;
+  const a = 5.5 - k * 0.45;
+  return `M-2 ${y + 6}C8 ${y + 6 - a * 2} 16 ${y + 6 + a * 2} 27 ${y + 3}S46 ${y - a * 2} 56 ${y}`;
+});
 // Lo que dice la credencial bajo el nombre: la cuerda. El director del coro (Máximo Henríquez) lleva su cargo.
 function crRol(m) {
   if (esDirectorCoro(m)) return "Director Coro";
@@ -42370,7 +42380,7 @@ function CrQr({ codigo }) {
   const { n, d } = useMemo(() => crQr(codigo), [codigo]);
   return (
     <svg viewBox={`0 0 ${n} ${n}`} shapeRendering="crispEdges" role="img" aria-label="Código QR de la credencial">
-      <path d={d} fill="#1d1d1f" />
+      <path d={d} fill="#0f1b2d" />
     </svg>
   );
 }
@@ -42447,42 +42457,7 @@ function VerificarCredencial() {
     </div>
   );
 }
-// Lugar de servicio para la credencial: "Capilla Sagrada Familia, Maipú" → ["Capilla", "Sagrada Familia"]
-const crServicioFila = (lugar) => {
-  const t = String(lugar || CR_SERVICIO).split(",")[0].trim();
-  const x = t.match(/^(Capilla|Parroquia|Iglesia|Santuario|Catedral|Basílica)\s+(.+)$/i);
-  return x ? [x[1], x[2]] : ["Servicio", t];
-};
-// Se guarda en el teléfono para que la credencial se vea igual sin señal
-async function crLugarServicio() {
-  let lugar = "";
-  try {
-    lugar = localStorage.getItem("mj_cred_servicio") || "";
-  } catch (e) {}
-  const v = ((await mjConfigPorPrefijo("credencial_servicio").catch(() => null)) || []).find((x) => x.key === "credencial_servicio");
-  if (v && v.value && v.value.lugar) {
-    lugar = v.value.lugar;
-    try {
-      localStorage.setItem("mj_cred_servicio", lugar);
-    } catch (e) {}
-  }
-  return lugar;
-}
-function CredencialCoro({ m, ancho = 280, onQr, src }) {
-  const [lugar, setLugar] = useState(() => {
-    try {
-      return localStorage.getItem("mj_cred_servicio") || "";
-    } catch (e) {
-      return "";
-    }
-  });
-  useEffect(() => {
-    let vivo = true;
-    crLugarServicio().then((x) => vivo && setLugar(x)).catch(() => {});
-    return () => {
-      vivo = false;
-    };
-  }, []);
+function CredencialCoro({ m, ancho = 280, onQr, children }) {
   const [codigo, setCodigo] = useState(() => crCodigoDe(m.id));
   useEffect(() => {
     let vivo = true;
@@ -42491,47 +42466,47 @@ function CredencialCoro({ m, ancho = 280, onQr, src }) {
       vivo = false;
     };
   }, [m.id]);
-  const nombre = mjNombreApellido(m.nombre);
+  const [n1, ...resto] = mjNombreApellido(m.nombre).split(" ");
+  const n2 = resto.join(" ");
   const pie = useRef(null);
-  // Tamaño del nombre: se mide con la letra real y se achica hasta que quepa a lo ancho
+  // Tamaño del nombre: se mide con la letra real y se achica hasta dejar aire antes del logo
   useEffect(() => {
     let vivo = true;
     const ajustar = () => {
       const el = pie.current;
       if (!vivo || !el) return;
       const mm = ancho / 54;
-      el.style.fontSize = `${5 * mm}px`;
-      const largo = el.firstChild.offsetWidth;
-      if (largo > el.clientWidth) el.style.fontSize = `${Math.floor(((5 * mm * el.clientWidth) / largo) * 100) / 100}px`;
+      el.style.fontSize = `${5.4 * mm}px`;
+      const largo = Math.max(...[...el.querySelectorAll(".crd-n1,.crd-n2")].map((x) => x.offsetWidth));
+      if (largo > el.clientWidth) el.style.fontSize = `${Math.floor(((5.4 * mm * el.clientWidth) / largo) * 100) / 100}px`;
     };
     ajustar();
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(ajustar);
     return () => {
       vivo = false;
     };
-  }, [ancho, nombre]);
-  const [et, donde] = crServicioFila(lugar);
+  }, [ancho, n1, n2]);
+  const rol = crRol(m);
   return (
     <div className="crd" style={{ "--mm": `${ancho / 54}px` }}>
-      <div className="crd-ranura" />
-      <img className="crd-logo" src="/logo-coro-mj-oficial.jpg" alt="Coro Misioneros de Jesús" />
-      <div className="crd-tit">Credencial<b>Oficial</b></div>
+      <svg className="crd-ondas" viewBox="0 0 54 36" preserveAspectRatio="none" aria-hidden="true">
+        {CRD_ONDAS.map((x, k) => <path key={k} d={x} fill="none" stroke="#b98f55" strokeWidth=".14" opacity=".28" />)}
+      </svg>
+      <div className="crd-lado"><span>Coro Misioneros de Jesús</span></div>
+      {codigo && (onQr ? <button type="button" className="crd-qr" aria-label="Agrandar el código QR" onClick={() => onQr(codigo)}><CrQr codigo={codigo} /></button> : <div className="crd-qr"><CrQr codigo={codigo} /></div>)}
       <div className="crd-foto">
-        {src ? (
-          <img className="fija" src={src} alt={`Foto de ${nombre}`} />
-        ) : (
-          <svg viewBox="0 0 60 80" aria-hidden="true"><circle cx="30" cy="33" r="12" fill="#b4bac3" /><path d="M6 80c0-17 10-28 24-28s24 11 24 28z" fill="#b4bac3" /></svg>
+        {children || (
+          <svg viewBox="0 0 60 80" aria-hidden="true"><circle cx="30" cy="33" r="12" fill="#c5ceda" /><path d="M6 80c0-17 10-28 24-28s24 11 24 28z" fill="#c5ceda" /></svg>
         )}
       </div>
-      <div className="crd-pie" ref={pie}><span className="crd-n">{nombre}</span></div>
-      <div className="crd-c">{crRol(m)}</div>
-      <div className="crd-panel">
-        {codigo && onQr ? <button type="button" className="crd-qr" aria-label="Agrandar el código QR" onClick={() => onQr(codigo)}><CrQr codigo={codigo} /></button> : <div className="crd-qr">{codigo && <CrQr codigo={codigo} />}</div>}
-        <dl>
-          <div><dt>N°</dt><dd>{codigo}</dd></div>
-          <div><dt>{et}</dt><dd>{donde}</dd></div>
-        </dl>
+      <div className="crd-pie" ref={pie}>
+        <span className="crd-n1">{n1}</span>
+        <span className="crd-n2">{n2}</span>
+        <span className="crd-c">{rol}</span>
       </div>
+      <img className="crd-logo" src="/logo-coro-mj-oficial.jpg" alt="Coro Misioneros de Jesús" />
+      <div className="crd-filo sup" />
+      <div className="crd-filo" />
     </div>
   );
 }
@@ -42544,8 +42519,9 @@ function FotoCredencialEditor({ m, anterior, onListo }) {
   const [err, setErr] = useState("");
   const elRef = useRef(null);
   const arr = useRef(null);
-  const W = 240; // marco para encuadrar (3x4, igual que la foto en la credencial)
-  const H = 320;
+  const ANCHO = 280; // ancho de la credencial en pantalla; la foto ocupa 40 x 53,3 mm de los 54 x 86
+  const W = (ANCHO / 54) * 40;
+  const H = (W * 4) / 3;
   useEffect(() => () => img && URL.revokeObjectURL(img.src), [img]);
   const elegir = (e) => {
     const f = e.target.files && e.target.files[0];
@@ -42600,24 +42576,25 @@ function FotoCredencialEditor({ m, anterior, onListo }) {
   return (
     <div>
       <style>{CR_CSS}</style>
-      {img ? (
-        <div
-          className="cr-marco"
-          style={{ width: W, height: H }}
-          onPointerDown={(e) => {
-            arr.current = { x: e.clientX, y: e.clientY, px, py };
-            e.currentTarget.setPointerCapture(e.pointerId);
-          }}
-          onPointerMove={mover}
-          onPointerUp={() => (arr.current = null)}
-          onPointerCancel={() => (arr.current = null)}
-        >
-          <img ref={elRef} src={img.src} alt="Tu foto" style={{ width: img.w * esc, height: img.h * esc, left: W / 2 - px * img.w * esc, top: H / 2 - py * img.h * esc }} />
-          <span className="cr-guia" />
-        </div>
-      ) : (
-        <CredencialCoro m={m} ancho={280} src={anterior && anterior.url} />
-      )}
+      <CredencialCoro m={m} ancho={ANCHO}>
+        {img ? (
+          <div
+            className="cr-marco"
+            onPointerDown={(e) => {
+              arr.current = { x: e.clientX, y: e.clientY, px, py };
+              e.currentTarget.setPointerCapture(e.pointerId);
+            }}
+            onPointerMove={mover}
+            onPointerUp={() => (arr.current = null)}
+            onPointerCancel={() => (arr.current = null)}
+          >
+            <img ref={elRef} src={img.src} alt="Tu foto" style={{ width: img.w * esc, height: img.h * esc, left: W / 2 - px * img.w * esc, top: H / 2 - py * img.h * esc }} />
+            <span className="cr-guia" />
+          </div>
+        ) : anterior ? (
+          <img className="fija" src={anterior.url} alt="Foto de credencial" />
+        ) : null}
+      </CredencialCoro>
       {img && (
         <>
           <div style={{ fontSize: 13, color: "#4b5869", marginTop: 10, textAlign: "center" }}>Mueve la foto con el dedo hasta que la cara quede en el óvalo.</div>
@@ -42643,7 +42620,7 @@ function FotoCredencialEditor({ m, anterior, onListo }) {
 // ── Credencial digital: botón en el inicio que la abre a pantalla completa ──
 // La foto queda guardada en el teléfono para poder mostrarla aunque no haya señal (capilla).
 function CredencialPantalla({ m, foto, onCerrar }) {
-  const medir = () => Math.min(window.innerWidth * 0.94, ((window.innerHeight - 82) * 54) / 86); // deja espacio arriba para el botón de cerrar
+  const medir = () => Math.min(window.innerWidth, window.innerHeight * 0.6);
   const [ancho, setAncho] = useState(medir);
   const [qr, setQr] = useState("");
   useEffect(() => {
@@ -42657,9 +42634,11 @@ function CredencialPantalla({ m, foto, onCerrar }) {
     };
   }, []);
   return createPortal(
-    <div className="crd-full" role="dialog" aria-modal="true" aria-label="Credencial digital" style={{ "--mm": `${ancho / 54}px`, "--top": `${Math.max(0, (window.innerHeight - (ancho * 86) / 54) / 2)}px` }}>
+    <div className="crd-full" role="dialog" aria-modal="true" aria-label="Credencial digital" style={{ "--w": `${ancho}px` }}>
       <style>{CR_CSS}</style>
-      <CredencialCoro m={m} ancho={ancho} onQr={setQr} src={foto} />
+      <CredencialCoro m={m} ancho={ancho} onQr={setQr}>
+        <img className="fija" src={foto} alt={m.nombre} />
+      </CredencialCoro>
       {qr && (
         <button type="button" className="crd-qrg" onClick={() => setQr("")}>
           <CrQr codigo={qr} />
@@ -42791,7 +42770,7 @@ function FotoCredencialPedido({ user, listo, onSalir }) {
         {gracias ? (
           <>
             <h3>¡Gracias! Tu foto quedó guardada</h3>
-            <CredencialCoro m={user} ancho={230} src={actual && actual.url} />
+            <CredencialCoro m={user} ancho={230}>{actual && <img className="fija" src={actual.url} alt="Tu foto" />}</CredencialCoro>
             <p>Así quedará tu credencial. Puedes cambiar la foto en «Mi Perfil».</p>
             <CrAutorizar user={user} d={d} setD={setD} />
             <button type="button" className="cr-b pri" onClick={cerrar}>Entrar al portal</button>
@@ -42924,7 +42903,9 @@ function mjDescargarBlob(blob, nombre) {
 // Tamaño final 8,5 x 13,5 cm (misma proporción que en pantalla) + 3 mm de sangrado por lado, a 400 ppp.
 const CRI_ANCHO = 85; // mm
 const CRI_ALTO = 135; // mm
+const CRI_ALTO_MM = CRI_ALTO;
 const CRI_SANGRE = 3; // mm
+const CRI_SANGRE_MM = CRI_SANGRE;
 function criImagen(src) {
   return new Promise((ok, no) => {
     const i = new Image();
@@ -42934,125 +42915,163 @@ function criImagen(src) {
     i.src = src;
   });
 }
-const CR_TINTA = "#1d1d1f";
-const CR_LETRA = '-apple-system, BlinkMacSystemFont, "SF Pro Display", Inter, system-ui, sans-serif';
-// Herramientas de dibujo en canvas. Medidas en unidades de la credencial (ancho = 54); px = píxeles por unidad; b = sangrado
-function crLienzo(cv, alto, px, b) {
-  cv.width = Math.round((54 + b * 2) * px);
-  cv.height = Math.round((alto + b * 2) * px);
+// Dibuja la credencial con las mismas medidas de CredencialCoro (u = ancho / 54)
+// ap = { n1, n2, cargos }: credencial de apoyo (imagen de teléfono, sin foto)
+function criDibujar(cv, m, foto, logo, codigo, ap) {
+  const CRI_ALTO = ap ? (CRI_ANCHO * 100) / 54 : CRI_ALTO_MM;
+  const CRI_SANGRE = ap ? 0 : CRI_SANGRE_MM;
+  const ppmm = ap ? 1080 / CRI_ANCHO : 400 / 25.4;
+  const fin = ap ? 65 : 53.34; // hasta dónde llega la foto
+  const py = ap ? 70 : 57.6; // donde parte el nombre
+  const metal = ap ? { "#8f6b3a": "#6f7681", "#e7cf9f": "#e3e6ea", "#b08a52": "#949aa4", "#b98f55": "#969ca6", "#f0dcb2": "#eef0f3", "#94703c": "#767d88" } : {};
+  cv.width = Math.round((CRI_ANCHO + CRI_SANGRE * 2) * ppmm);
+  cv.height = Math.round((CRI_ALTO + CRI_SANGRE * 2) * ppmm);
   cv.style.letterSpacing = "normal"; // un canvas en pantalla hereda el espaciado de letras del portal
   const g = cv.getContext("2d");
-  g.setTransform(px, 0, 0, px, b * px, b * px);
+  const u = CRI_ANCHO / 54;
+  const b = CRI_SANGRE / u; // sangrado en unidades de la credencial
+  const alto = CRI_ALTO / u;
+  g.setTransform(u * ppmm, 0, 0, u * ppmm, CRI_SANGRE * ppmm, CRI_SANGRE * ppmm);
   g.imageSmoothingQuality = "high";
-  const letra = (peso, tam) => (g.font = `${peso} ${tam}px ${CR_LETRA}`);
-  const medir = (t, esp = 0) => [...t].reduce((a, c) => a + g.measureText(c).width + esp, 0) - esp;
-  const escribir = (t, x, y, esp = 0) => {
-    let p = x;
+  const letra = (peso, tam) => `${peso} ${tam}px "Plus Jakarta Sans", Inter, Arial, sans-serif`;
+  const medir = (t, esp) => [...t].reduce((a, c) => a + g.measureText(c).width + esp, 0) - esp;
+  const escribir = (t, x, y, esp) => {
+    let px = x;
     [...t].forEach((c) => {
-      g.fillText(c, p, y);
-      p += g.measureText(c).width + esp;
+      g.fillText(c, px, y);
+      px += g.measureText(c).width + esp;
     });
   };
-  const texto = (t, x, y, peso, tam, color, derecha) => {
-    letra(peso, tam);
-    g.fillStyle = color;
-    g.fillText(t, derecha ? x - g.measureText(t).width : x, y);
-  };
-  const caja = (x, y, w, h, r) => {
-    g.beginPath();
-    g.moveTo(x + r, y);
-    g.arcTo(x + w, y, x + w, y + h, r);
-    g.arcTo(x + w, y + h, x, y + h, r);
-    g.arcTo(x, y + h, x, y, r);
-    g.arcTo(x, y, x + w, y, r);
-    g.closePath();
-  };
-  const tarjeta = (x, y, w, h, r, color, sombra) => {
-    g.save();
-    g.shadowColor = "rgba(0,0,0,.18)";
-    g.shadowBlur = sombra * px;
-    g.shadowOffsetY = (sombra / 4) * px;
-    caja(x, y, w, h, r);
-    g.fillStyle = color;
-    g.fill();
-    g.restore();
-  };
-  const logo = (img, x, y, h) => {
-    g.save();
-    g.globalCompositeOperation = "multiply"; // el fondo blanco del logo se funde con la tarjeta
-    g.drawImage(img, x, y, (h * img.naturalWidth) / img.naturalHeight, h);
-    g.restore();
-  };
-  const material = () => {
-    const d = g.createLinearGradient(6, 0, 48, alto);
-    [[0, "#ffffff"], [0.34, "#f4f4f6"], [0.58, "#fbfbfc"], [1, "#e9eaed"]].forEach(([q, c]) => d.addColorStop(q, c));
+  const oro = (x0, y0, x1, y1, pasos) => {
+    const d = g.createLinearGradient(x0, y0, x1, y1);
+    pasos.forEach(([p, c]) => d.addColorStop(p, metal[c] || c));
     return d;
   };
-  const qr = (codigo, x, y, lado) => {
-    const { n, d } = crQr(codigo);
-    g.save();
-    g.translate(x, y);
-    g.scale(lado / n, lado / n);
-    g.fillStyle = CR_TINTA;
-    g.fill(new Path2D(d));
-    g.restore();
-  };
-  // Texto centrado en x = 27; se achica hasta caber en 48. Devuelve el tamaño usado
-  const centrado = (t, y, peso, max, color, esp) => {
-    letra(peso, max);
-    const tam = Math.min(max, (max * 48) / Math.max(medir(t, esp * max), 0.01));
-    letra(peso, tam);
-    g.fillStyle = color;
-    escribir(t, 27 - medir(t, esp * tam) / 2, y, esp * tam);
-    return tam;
-  };
-  // Panel de abajo: QR y dos filas de datos
-  const panel = (y, codigo, et, dato) => {
-    tarjeta(2.6, y, 48.8, 12, 2.4, "#fff", 0.8);
-    qr(codigo, 4, y + 1.3, 9.4);
-    texto("N°", 15.4, y + 4.65, 500, 1.8, "#6e6e73");
-    texto(codigo, 49.4, y + 4.65, 600, 1.8, CR_TINTA, true);
-    g.fillStyle = "#e3e3e8";
-    g.fillRect(15.4, y + 5.95, 34, 0.1);
-    letra(500, 1.8);
-    const libre = 33 - g.measureText(et).width;
-    texto(et, 15.4, y + 8.5, 500, 1.8, "#6e6e73");
-    letra(600, 1.8);
-    texto(dato, 49.4, y + 8.5, 600, Math.min(1.8, (1.8 * libre) / g.measureText(dato).width), CR_TINTA, true);
-  };
-  return { g, letra, medir, texto, caja, tarjeta, logo, material, centrado, panel };
-}
-// Dibuja la credencial con las mismas medidas de CredencialCoro (ancho = 54)
-function criDibujar(cv, m, foto, logo, codigo, lugar) {
-  const u = CRI_ANCHO / 54;
-  const alto = CRI_ALTO / u;
-  const b = CRI_SANGRE / u;
-  const { g, texto, caja, tarjeta, logo: ponerLogo, material, centrado, panel } = crLienzo(cv, alto, (u * 400) / 25.4, b);
-  g.fillStyle = material();
+  // Fondo
+  g.fillStyle = oro(0, 0, 0, alto, [[0, "#fbfaf7"], [0.7, "#ffffff"], [1, "#ffffff"]]);
   g.fillRect(-b, -b, 54 + b * 2, alto + b * 2);
-  ponerLogo(logo, 3.6, 5.8, 12.2);
-  texto("Credencial", 50.2, 10.1, 500, 2.1, "#6e6e73", true);
-  texto("Oficial", 50.2, 13.9, 700, 3.1, CR_TINTA, true);
-  tarjeta(13.1, 20.4, 27.8, 37.1, 2.8, "#fff", 3);
+  // Ondas, desvanecidas alrededor del logo
+  const oc = document.createElement("canvas");
+  oc.width = cv.width;
+  oc.height = cv.height;
+  const o = oc.getContext("2d");
+  o.setTransform(u * ppmm, 0, 0, u * ppmm, CRI_SANGRE * ppmm, CRI_SANGRE * ppmm);
+  o.translate(0, alto - 36);
+  o.strokeStyle = ap ? "#7d8591" : "#b98f55";
+  o.lineWidth = 0.14;
+  o.globalAlpha = 0.34;
+  CRD_ONDAS.forEach((p) => o.stroke(new Path2D(p)));
+  if (!ap) {
+  o.globalAlpha = 1;
+  o.globalCompositeOperation = "destination-out";
+  o.translate(0.83 * 54, 0.63 * 36);
+  o.scale(0.34 * 54, 0.48 * 36);
+  const des = o.createRadialGradient(0, 0, 0.62, 0, 0, 1);
+  des.addColorStop(0, "rgba(0,0,0,1)");
+  des.addColorStop(1, "rgba(0,0,0,0)");
+  o.fillStyle = des;
+  o.fillRect(-1, -1, 2, 2);
+  }
   g.save();
-  caja(13.8, 21.1, 26.4, 35.7, 2.1);
-  g.clip();
-  const e = Math.max(26.4 / foto.naturalWidth, 35.7 / foto.naturalHeight) * 1.07; // 7% más: esconde bordes blancos de capturas
-  g.drawImage(foto, 27 - (foto.naturalWidth * e) / 2, 38.95 - (foto.naturalHeight * e) / 2, foto.naturalWidth * e, foto.naturalHeight * e);
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  g.drawImage(oc, 0, 0);
   g.restore();
-  centrado(mjNombreApellido(m.nombre), 64.05, 700, 5, CR_TINTA, -0.03);
-  centrado(crRol(m), 68.3, 600, 3, "#86632f", -0.01);
-  panel(alto - 14.6, codigo, ...crServicioFila(lugar));
+  // Código QR
+  const { n, d: dq } = crQr(codigo);
+  g.save();
+  g.translate(2.2, 3.6);
+  g.scale(9.6 / n, 9.6 / n);
+  g.fillStyle = "#0f1b2d";
+  g.fill(new Path2D(dq));
+  g.restore();
+  // Nombre del coro en vertical y línea dorada
+  g.save();
+  g.translate(7, 34.17 + (fin - 53.34) / 2);
+  g.rotate(-Math.PI / 2);
+  g.fillStyle = "#1e3a5f";
+  g.font = letra(700, 2);
+  const tv = "Coro Misioneros de Jesús";
+  escribir(tv, -medir(tv, 0.18) / 2, 0.7, 0.18);
+  g.restore();
+  g.fillStyle = oro(0, 17, 0, fin - 4, [[0, "#8f6b3a"], [0.45, "#e7cf9f"], [0.7, "#b08a52"], [1, "#8f6b3a"]]);
+  g.fillRect(12.05, 17, 0.35, fin - 21);
+  // Foto: llega al sangrado por arriba y por la derecha
+  const fw = 40 + b;
+  const fh = fin + b;
+  g.save();
+  g.beginPath();
+  g.moveTo(14, -b);
+  g.lineTo(54 + b, -b);
+  g.lineTo(54 + b, fin);
+  g.lineTo(21, fin);
+  g.arcTo(14, fin, 14, fin - 7, 7);
+  g.closePath();
+  g.clip();
+  if (ap) {
+    g.fillStyle = oro(14, 0, 54, fin, [[0, "#eef0f3"], [0.5, "#ffffff"], [1, "#dfe3e8"]]);
+    g.fillRect(14, -b, fw, fh);
+    g.globalCompositeOperation = "multiply";
+    g.drawImage(logo, 34 - (36 * logo.naturalWidth) / logo.naturalHeight / 2, fin / 2 - 18, (36 * logo.naturalWidth) / logo.naturalHeight, 36);
+  } else {
+    const e = Math.max(fw / foto.naturalWidth, fh / foto.naturalHeight) * 1.07; // 7% más: esconde bordes blancos de capturas
+    g.drawImage(foto, 14 + (fw - foto.naturalWidth * e) / 2, -b + (fh - foto.naturalHeight * e) / 2, foto.naturalWidth * e, foto.naturalHeight * e);
+  }
+  g.restore();
+  // Nombre: se achica solo si no cabe junto al logo
+  const [n1, ...resto] = ap ? [ap.n1, ap.n2] : mjNombreApellido(m.nombre).split(" ");
+  const n2 = resto.join(" ");
+  const max = ap ? 7 : 5.4;
+  const libre = ap ? 44.8 : 28.5; // ancho para el nombre
+  const largo = (t) => {
+    g.font = letra(700, t);
+    const a = medir(n1, -0.025 * t);
+    g.font = letra(800, t);
+    return Math.max(a, medir(n2, -0.025 * t));
+  };
+  const tam = Math.min(max, (max * libre) / largo(max));
+  g.font = letra(700, tam);
+  g.fillStyle = "#0f1b2d";
+  escribir(n1, 4.6, py + tam * 0.948, -0.025 * tam);
+  g.font = letra(800, tam);
+  g.fillStyle = "#0f1b2d";
+  escribir(n2, 4.6, py + tam * 2.028, -0.025 * tam);
+  // Cuerda o cargo
+  const base = py + tam * (n2 ? 2.16 : 1.08) + (ap ? 1.6 : 2.6);
+  const cargos = ap ? ap.cargos : [crRol(m)];
+  const tc = ap ? 3.8 : 3.1;
+  g.font = letra(800, tc);
+  const una = medir(cargos.join(" · "), 0) <= libre || cargos.length < 2;
+  const corte = una ? cargos.length : Math.ceil(cargos.length / 2); // muchos cargos: en dos líneas
+  const lineas = [cargos.slice(0, corte), cargos.slice(corte)].filter((x) => x.length).map((x) => x.join(" · "));
+  const tr = Math.min(tc, ...lineas.map((x) => (tc * libre) / medir(x, 0)));
+  g.font = letra(800, tr);
+  g.fillStyle = ap ? "#4a525e" : "#7d5a26";
+  lineas.forEach((x, k) => escribir(x, 4.6, base + tc + k * tr * 1.25, 0));
+  if (ap) {
+    g.font = letra(700, 2.6);
+    g.fillStyle = "#4a525e";
+    escribir("Apoyo del coro", 4.6, base + tc + (lineas.length - 1) * tr * 1.25 + 4.2, 0);
+  }
+  // Logo y filos dorados (arriba y abajo)
+  if (!ap) {
+  const lw = (17.5 * logo.naturalWidth) / logo.naturalHeight;
+  g.save();
+  g.globalCompositeOperation = "multiply";
+  g.drawImage(logo, 54 - 3.6 - lw, alto - 5 - 17.5, lw, 17.5);
+  g.restore();
+  }
+  g.fillStyle = oro(0, 0, 54, 0, [[0, "#8f6b3a"], [0.28, "#e7cf9f"], [0.5, "#b98f55"], [0.72, "#f0dcb2"], [1, "#94703c"]]);
+  g.fillRect(-b, alto - 1.3, 54 + b * 2, 1.3 + b);
+  g.fillRect(-b, -b, 54 + b * 2, 1.3 + b);
 }
 async function crLetras() {
   if (document.fonts && document.fonts.load) {
-    await Promise.all([500, 600, 700].map((p) => document.fonts.load(`${p} 40px Inter`, "Aáéíóúñ"))).catch(() => {});
+    await Promise.all([700, 800].map((p) => document.fonts.load(`${p} 40px "Plus Jakarta Sans"`, "Aáéíóúñ"))).catch(() => {});
   }
 }
 async function criPdf(lista, fotoDe, avance) {
   await crLetras();
   const logo = await criImagen("/logo-coro-mj-oficial.jpg");
-  const lugar = await crLugarServicio();
   const pdf = await PDFDocument.create();
   pdf.setTitle("Credenciales Coro Misioneros de Jesús");
   const pt = 72 / 25.4;
@@ -43061,7 +43080,7 @@ async function criPdf(lista, fotoDe, avance) {
   const cv = document.createElement("canvas");
   for (let k = 0; k < lista.length; k++) {
     avance(k + 1);
-    criDibujar(cv, lista[k], await criImagen(fotoDe(lista[k])), logo, await crAsegurarCodigo(lista[k].id), lugar);
+    criDibujar(cv, lista[k], await criImagen(fotoDe(lista[k])), logo, await crAsegurarCodigo(lista[k].id));
     const jpg = await new Promise((ok) => cv.toBlob(ok, "image/jpeg", 0.95));
     if (!jpg) throw new Error("No se pudo preparar una credencial");
     const img = await pdf.embedJpg(await jpg.arrayBuffer());
@@ -43258,52 +43277,15 @@ function AdminCredenciales({ members }) {
 // Las crea el admin y las envía como imagen. config "apoyo_cred_<código>" = { n: nombre, r: [cargos], en } · eliminada: { baja: true, n, en }
 const AP_PRE = "apoyo_cred_";
 const AP_CARGOS = ["Soprano", "Contralto", "Tenor", "Bajo", "Percusión", "Guitarra", "Teclado", "Bajo eléctrico", "Violín", "Flauta"];
-// Imagen vertical de teléfono: la tarjeta completa, sin foto y con el logo grande
+// Imagen vertical de teléfono (1080 x 2000): mismo diseño de la credencial de integrantes, en plateado y con el logo en lugar de la foto
 function apDibujar(cv, { n, r, c }, logo) {
-  const { g, letra, medir, caja, tarjeta, logo: ponerLogo, material, centrado, panel } = crLienzo(cv, 86, 1080 / 59, 0);
-  cv.width = 1080; // cambiar el tamaño reinicia el lienzo
-  cv.height = Math.round((1080 / 59) * 91);
-  const px = 1080 / 59;
-  g.imageSmoothingQuality = "high";
-  const grad = (x0, y0, x1, y1, pasos) => {
-    const d = g.createLinearGradient(x0, y0, x1, y1);
-    pasos.forEach(([q, a]) => d.addColorStop(q, a));
-    return d;
-  };
-  g.setTransform(px, 0, 0, px, 2.5 * px, 2.5 * px); // origen: esquina de la tarjeta
-  g.fillStyle = grad(0, -2.5, 0, 88.5, [[0, "#ececef"], [1, "#dcdde1"]]);
-  g.fillRect(-2.5, -2.5, 59, 91);
-  tarjeta(0, 0, 54, 86, 3.8, "#fff", 2.4);
-  caja(0, 0, 54, 86, 3.8);
-  g.fillStyle = material();
-  g.fill();
-  g.strokeStyle = "rgba(0,0,0,.1)";
-  g.lineWidth = 0.1;
-  g.stroke();
-  // Ranura
-  caja(22, 2.2, 10, 1.7, 0.85);
-  g.fillStyle = grad(0, 2.2, 0, 3.9, [[0, "#b4b7bc"], [0.5, "#d3d5d9"], [1, "#dcdee1"]]);
-  g.fill();
-  // Datos
-  centrado("Credencial", 10.2, 500, 2.1, "#6e6e73", 0);
-  centrado("Apoyo del coro", 14, 700, 3.1, CR_TINTA, -0.02);
   const w = (n || "").trim().split(/\s+/).filter(Boolean);
-  const todo = w.join(" ") || "Nombre Apellido";
-  letra(700, 5);
-  const dos = w.length > 2 && medir(todo, -0.15) > 58; // nombre largo: en dos líneas, para que no quede chico
-  const lh = dos ? 26 : 29;
-  ponerLogo(logo, 27 - (lh * logo.naturalWidth) / logo.naturalHeight / 2, dos ? 19.5 : 21.2, lh);
-  if (dos) {
-    const corte = w.length > 3 ? 2 : 1;
-    centrado(w.slice(0, corte).join(" "), 52.6, 700, 5, CR_TINTA, -0.03);
-    centrado(w.slice(corte).join(" "), 58.2, 700, 5, CR_TINTA, -0.03);
-  } else centrado(todo, 59.4, 700, 5, CR_TINTA, -0.03);
-  // Cargos: una línea, o dos si son muchos
-  const cargos = r.length ? r : ["Cargo"];
-  letra(600, 3);
-  const mitad = medir(cargos.join(" · "), -0.03) > 48 && cargos.length > 1 ? Math.ceil(cargos.length / 2) : cargos.length;
-  [cargos.slice(0, mitad), cargos.slice(mitad)].filter((x) => x.length).forEach((x, k) => centrado(x.join(" · "), (dos ? 63.6 : 64.6) + k * 3.8, 600, 3, "#515154", -0.01));
-  panel(71.4, c, "Web", "coromisionerosdejesus.cl");
+  const corte = w.length > 3 ? 2 : 1;
+  criDibujar(cv, null, null, logo, c, {
+    n1: w.slice(0, corte).join(" ") || "Nombre",
+    n2: w.length ? w.slice(corte).join(" ") : "Apellido",
+    cargos: r.length ? r : ["Cargo"],
+  });
 }
 const apNuevoCodigo = () => [...crypto.getRandomValues(new Uint8Array(6))].map((x) => CR_LETRAS[x % CR_LETRAS.length]).join("");
 function ApoyoFicha({ ini: inicial, onCerrar, onCambio }) {
