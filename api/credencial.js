@@ -40,7 +40,13 @@ export default async function handler(req, res) {
     const pre = "credencial_codigo_";
     const filas = await sb(`config?select=key,value&key=like.${encodeURIComponent(pre)}*`);
     const fila = filas.find((x) => x.key.startsWith(pre) && leer(x.value).c === c);
-    if (!fila) return res.status(200).json({ ok: true, estado: "desconocida" });
+    if (!fila) {
+      // Credencial de apoyo (no integrantes), creada por el director: config "apoyo_cred_<código>" = { n, r: [cargos] } o { baja: true }
+      const a = await config(`apoyo_cred_${c}`);
+      if (!a || !a.n) return res.status(200).json({ ok: true, estado: "desconocida" });
+      if (a.baja) return res.status(200).json({ ok: true, estado: "apoyo_no_vigente" });
+      return res.status(200).json({ ok: true, estado: "apoyo", nombre: a.n, cargos: Array.isArray(a.r) ? a.r : [], codigo: c });
+    }
     const id = fila.key.slice(pre.length);
     const m = (await sb(`integrantes?select=id,nombre,cuerda,cuerda_vocal,cargo,genero,rut,email,activo,acceso&id=eq.${encodeURIComponent(id)}&limit=1`))[0];
     let vigente = !!m && m.activo !== false && (m.acceso || "aprobado") === "aprobado" && !!(m.cuerda || "").trim();
