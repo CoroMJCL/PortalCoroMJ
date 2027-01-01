@@ -434,11 +434,11 @@ function estaInstalada() {
 const GCAL_CALENDAR_ID = "coromisionerosdjesuscl@gmail.com";
 const GCAL_API_KEY = "AIzaSyAFSJguKkIY1shCYA1HIFwv9OtaYGnu45k";
 
-async function fetchGoogleCalendarEvents() {
+async function fetchGoogleCalendarEvents(max = 20) {
   try {
     const now = new Date().toISOString();
     const calId = encodeURIComponent(GCAL_CALENDAR_ID);
-    const url = `https://www.googleapis.com/calendar/v3/calendars/${calId}/events?key=${GCAL_API_KEY}&timeMin=${now}&maxResults=20&singleEvents=true&orderBy=startTime`;
+    const url = `https://www.googleapis.com/calendar/v3/calendars/${calId}/events?key=${GCAL_API_KEY}&timeMin=${now}&maxResults=${max}&singleEvents=true&orderBy=startTime`;
     const res = await fetch(url, {
       signal: (() => {
         const c = new AbortController();
@@ -2162,6 +2162,7 @@ function GuiaUso({ setSection, onTutorial }) {
   const temas = [
     { ico: "pauta", t: "Pauta de Misa", ir: "pauta_misa", pasos: ["En Inicio toca «Pauta de Misa» (o búscala en el menú).", "Verás los cantos en orden. El ícono rojo PDF abre la letra y ▶ reproduce el audio.", "«Descargar cantos (PDF único)» te deja todas las letras en el teléfono."] },
     { ico: "pauta", t: "Pauta de Ensayo", ir: "pauta_ensayo", pasos: ["Para ensayos especiales (Navidad, Semana Santa…) el encargado publica una lista de cantos para ensayar.", "Te llega un aviso y la ves en Inicio o en el menú «Pauta de Ensayo».", "El ícono rojo PDF abre la letra y ▶ reproduce el video de YouTube.", "En el ensayo se eligen los cantos que irán en la pauta de la misa."] },
+    { ico: "agenda", t: "Confirmar las misas del mes", ir: "dashboard", pasos: ["En Inicio toca «Responder» en la tarjeta de las misas del mes.", "Marca «Sí voy» o «No puedo» en cada misa, o «Voy a todas», y toca «Guardar».", "Puedes dejar alguna sin marcar y responderla después, antes de su plazo."] },
     { ico: "misa", t: "Modo Misa", ir: "pauta_misa", pasos: ["Dentro de la pauta toca «Modo Misa».", "Muestra los cantos en grande para leer durante la misa.", "Con un canto abierto, desliza el dedo hacia la izquierda para el siguiente y hacia la derecha para el anterior.", "Ábrelo una vez con internet antes de llegar: después funciona sin conexión."] },
     { ico: "check", t: "Check in y asistencia", ir: "asistencia", pasos: ["El día de la misa aparece «Check in» en la pauta.", "Márcalo estando en la capilla y antes de que empiece la misa.", "Si no lo marcas quedas ausente. Con 2 ausencias seguidas recibes un aviso y con 3 se bloquea tu acceso hasta hablar con el Director del Coro.", "En «Asistencia» ves tu porcentaje y cada misa."] },
     { ico: "canto", t: "Cancionero Digital", ir: "cancionero_digital", pasos: ["En Inicio o en el menú toca «Cancionero Digital».", "Busca el canto por su nombre.", "Sube o baja el tono de los acordes a tu medida."] },
@@ -2860,7 +2861,7 @@ function AppInner() {
     const p = proximasPautas(pautasRaw).find((x) => !visibles.has(String(x.id))) || null;
     if (!p) return null;
     const c = convData && convData.conv ? convData.conv[p.fecha] : null;
-    return c && p.fecha === mjConvActiva(convData) ? { ...p, _conv: c, _resp: mjRespuestaConv(convData, p.fecha, user.id), _confirmable: mjConvConfirmable(convData, p.fecha) } : p;
+    return c ? { ...p, _conv: c, _resp: mjRespuestaConv(convData, p.fecha, user.id), _confirmable: mjConvConfirmable(convData, p.fecha) } : p;
   }, [pautasRaw, pautas, convData, user && user.id, user && user.cuerda]);
   // Recuerda quién es en este teléfono (solo nombre e id) para poder marcar asistencia aunque no haya internet para iniciar sesión
   useEffect(() => {
@@ -4804,6 +4805,7 @@ function AppInner() {
               {section === "dashboard" && !esVisita(user) && !esMusico(user) && !esInvitadoRol(user) && (
                 <Dashboard
                   pautaBloqueada={pautaBloqueada}
+                  convData={convData}
                   cumple={cumple}
                   evangelio={evangelio}
                   santoral={santoral}
@@ -5480,7 +5482,7 @@ function AuthScreen({
           {view === "login" && mjFechaConfirmarURL() && (
             <div style={{ marginBottom: 16, padding: "13px 15px", borderRadius: 14, background: "#eef3fa", border: "1px solid #cfdcef", color: "#1e3a5f", fontSize: 14, lineHeight: 1.45, textAlign: "left" }}>
               <div style={{ fontWeight: 800, marginBottom: 2 }}>Confirma tu participación</div>
-              Ingresa con tu cuenta para confirmar tu participación en la misa del <b>{mjFechaLargaCorta(mjFechaConfirmarURL())}</b>.
+              Ingresa con tu cuenta para confirmar tu participación en la misa del <b>{mjFechaLargaCorta(mjFechaConfirmarURL())}</b> y en las demás del mes.
             </div>
           )}
 
@@ -16760,7 +16762,10 @@ async function mjCargarConvocatorias() {
   const out = { conv: {}, resp: {}, cargado: true };
   (convs || []).forEach((x) => {
     const fecha = x.key.slice(MJ_CONV.length);
-    if (x.value && !x.value.borrada) out.conv[fecha] = { ...x.value, fecha };
+    if (!x.value || x.value.borrada) return;
+    out.conv[fecha] = { ...x.value, fecha };
+    // Creadas solas con el plazo antiguo (2 días antes): pasan al viernes. Las que editó el admin conservan el suyo.
+    if (x.value.auto && x.value.limite === mjLimiteDosDias(fecha)) out.conv[fecha].limite = mjLimitePorDefecto(fecha);
   });
   (resps || []).forEach((x) => {
     const resto = x.key.slice(MJ_RESP.length);
@@ -16784,7 +16789,7 @@ function mjConvAbierta(c) {
   const t = new Date(c.limite).getTime();
   return !isNaN(t) && Date.now() < t;
 }
-// Solo la próxima misa convocada se puede confirmar; la siguiente se habilita para todos a la vez cuando pasa esa misa.
+// Próxima misa convocada (la que manda para la lista pública y la Pauta de Ensayo)
 function mjConvActiva(conv) {
   const hoy = mjHoyISO();
   return (
@@ -16793,32 +16798,76 @@ function mjConvActiva(conv) {
       .sort()[0] || null
   );
 }
-function mjConvConfirmable(conv, fecha) {
-  return !!fecha && fecha === mjConvActiva(conv) && mjConvAbierta(conv.conv[fecha]);
+// Misas que se pueden confirmar de una vez: todas las del mes de la próxima misa.
+// Al pasar la última del mes se abre el mes siguiente, igual para todos.
+function mjConvMes(conv) {
+  const activa = mjConvActiva(conv);
+  if (!activa) return [];
+  return Object.keys(conv.conv)
+    .filter((f) => f >= activa && f.slice(0, 7) === activa.slice(0, 7))
+    .sort();
 }
-// Si no hay ninguna misa convocada por venir, se crea sola la convocatoria de la próxima misa del calendario
+function mjConvConfirmable(conv, fecha) {
+  return !!fecha && mjConvMes(conv).includes(fecha) && mjConvAbierta(conv.conv[fecha]);
+}
+// Misas del mes que esta persona todavía puede responder
+function mjConvPendientes(conv, mid) {
+  return mjConvMes(conv).filter((f) => mjConvAbierta(conv.conv[f]) && !mjRespuestaConv(conv, f, mid));
+}
+function mjNombreMes(fecha) {
+  try {
+    return new Date(fecha + "T12:00:00").toLocaleDateString("es-CL", { month: "long" });
+  } catch (e) {
+    return "este mes";
+  }
+}
+// Crea la convocatoria solo si no existe: nunca pisa una que ya editó el admin
+async function mjCrearConvSiFalta(fecha, valor) {
+  try {
+    const r = await fetch(`${SUPABASE_URL}/rest/v1/config`, {
+      method: "POST",
+      headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${_authToken || SUPABASE_KEY}`, "Content-Type": "application/json", Prefer: "resolution=ignore-duplicates,return=minimal" },
+      body: JSON.stringify({ key: `${MJ_CONV}${fecha}`, value: JSON.stringify(valor) }),
+    });
+    return r.ok;
+  } catch (e) {
+    return false;
+  }
+}
+// Crea solas, desde la Agenda, las convocatorias que falten de las misas del mes de la próxima misa.
+// Con misas ya convocadas se revisa la Agenda cada 10 minutos (forzar: siempre).
 let _mjAutoConvEnCurso = false;
-async function mjAutoConvocar(conv) {
-  if (_mjAutoConvEnCurso || !conv || mjConvActiva(conv)) return false;
+let _mjAutoConvUlt = 0;
+async function mjAutoConvocar(conv, forzar = false) {
+  if (_mjAutoConvEnCurso || !conv) return false;
+  if (!forzar && mjConvActiva(conv) && Date.now() - _mjAutoConvUlt < 600000) return false;
   _mjAutoConvEnCurso = true;
+  _mjAutoConvUlt = Date.now();
   try {
     const hoy = mjHoyISO();
-    const ev = ((await fetchGoogleCalendarEvents().catch(() => [])) || []).filter((e) => e && e.tipo === "misa" && e.fecha >= hoy).sort((a, b) => a.fecha.localeCompare(b.fecha));
-    const prox = ev[0];
-    if (!prox) return false;
-    const previa = (conv.conv || {})[prox.fecha];
-    if (previa) return false; // existe (o fue eliminada a propósito por el admin)
-    const borrada = await mjConfigPorPrefijo(`${MJ_CONV}${prox.fecha}`);
-    if (borrada && borrada.length) return false;
-    let limite = mjLimitePorDefecto(prox.fecha);
-    if (!limite || new Date(limite).getTime() <= Date.now()) {
-      limite = `${prox.fecha}T12:00`;
-      if (new Date(limite).getTime() <= Date.now()) return false;
+    const agenda = ((await fetchGoogleCalendarEvents(60).catch(() => [])) || []).filter((e) => e && e.tipo === "misa" && e.fecha >= hoy).sort((a, b) => a.fecha.localeCompare(b.fecha));
+    if (!agenda.length) return false;
+    const filas = await mjConfigPorPrefijo(MJ_CONV);
+    if (!filas) return false;
+    const existe = {}; // fecha → true (vigente) | false (eliminada a propósito por el admin: no se vuelve a crear)
+    filas.forEach((x) => (existe[x.key.slice(MJ_CONV.length)] = !!(x.value && !x.value.borrada)));
+    const fechas = [...agenda.map((e) => e.fecha).filter((f) => existe[f] !== false), ...Object.keys(existe).filter((f) => existe[f] && f >= hoy)].sort();
+    if (!fechas.length) return false;
+    const mes = fechas[0].slice(0, 7);
+    let creada = false;
+    const vistas = new Set();
+    for (const e of agenda) {
+      if (e.fecha.slice(0, 7) !== mes || e.fecha in existe || vistas.has(e.fecha)) continue;
+      vistas.add(e.fecha);
+      let limite = mjLimitePorDefecto(e.fecha);
+      if (!limite || new Date(limite).getTime() <= Date.now()) {
+        limite = `${e.fecha}T12:00`;
+        if (new Date(limite).getTime() <= Date.now()) continue;
+      }
+      const ok = await mjCrearConvSiFalta(e.fecha, { titulo: e.titulo || "Misa", hora: e.hora || "", lugar: e.lugar || "", limite, creada: new Date().toISOString(), encargado: "", grupo: "", auto: true });
+      creada = ok || creada;
     }
-    return await setConfig(
-      `${MJ_CONV}${prox.fecha}`,
-      JSON.stringify({ titulo: prox.titulo || "Misa", hora: prox.hora || "", lugar: prox.lugar || "", limite, creada: new Date().toISOString(), encargado: "", grupo: "", auto: true })
-    );
+    return creada;
   } catch (e) {
     return false;
   } finally {
@@ -18848,7 +18897,29 @@ function PautaReservadaAviso({ pauta }) {
   );
 }
 
-function HerramientasCoro({ setSection, pautas, isAdmin, user, pautaBloqueada }) {
+// Inicio: misas del mes que faltan por responder (abre la pantalla para responderlas todas juntas)
+function ConfirmarMesTarjeta({ user, conv }) {
+  if (!user || !user.id || !conv || !conv.cargado || mjEnPausa(user.id)) return null;
+  const pend = mjConvPendientes(conv, user.id);
+  if (!pend.length) return null;
+  const abrir = () => {
+    try {
+      window.dispatchEvent(new CustomEvent("mj-confirmar-misa", { detail: pend[0] }));
+    } catch (e) {}
+  };
+  return (
+    <button type="button" onClick={abrir} style={{ marginTop: 10, width: "100%", display: "flex", alignItems: "center", gap: 12, padding: "13px 16px", background: "#fff", border: "1px solid #e1e9f4", borderRadius: 18, boxShadow: "0 1px 2px rgba(15,39,68,.05), 0 10px 28px rgba(30,58,95,.07)", cursor: "pointer", textAlign: "left", fontFamily: "inherit", boxSizing: "border-box" }}>
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#1e3a5f" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}><rect x="3.5" y="5" width="17" height="15" rx="2.5" /><path d="M3.5 10h17M8 3v4M16 3v4M9 15l2 2 4-4" /></svg>
+      <span style={{ flex: 1, minWidth: 0 }}>
+        <span style={{ display: "block", fontSize: 15, fontWeight: 800, color: "#0f1b2d" }}>Misas de {mjNombreMes(pend[0])}</span>
+        <span style={{ display: "block", fontSize: 13, color: "#64748b", marginTop: 1 }}>{pend.length === 1 ? "1 misa por responder" : `${pend.length} misas por responder`}</span>
+      </span>
+      <span style={{ flexShrink: 0, padding: "9px 14px", borderRadius: 11, background: "#1e3a5f", color: "#fff", fontSize: 13.5, fontWeight: 800 }}>Responder</span>
+    </button>
+  );
+}
+
+function HerramientasCoro({ setSection, pautas, isAdmin, user, pautaBloqueada, convData }) {
   const [pautaAbierta, setPautaAbierta] = useState(false);
   const [proxCerrada, setProxCerrada] = useState(false);
   const [selId, setSelId] = useState(null);
@@ -18897,6 +18968,7 @@ function HerramientasCoro({ setSection, pautas, isAdmin, user, pautaBloqueada })
           })}
         </div>
       )}
+      <ConfirmarMesTarjeta user={user} conv={convData} />
       {pautaBloqueada && (!prox || pautaBloqueada.fecha <= prox.fecha) && <PautaReservadaAviso pauta={pautaBloqueada} />}
       {visible && (
         <div id="pauta-inicio-panel">
@@ -19945,6 +20017,7 @@ function InformacionesWidget({ isAdmin }) {
 
 function Dashboard({
   pautaBloqueada,
+  convData,
   cumple,
   evangelio,
   santoral,
@@ -20110,7 +20183,7 @@ function Dashboard({
           )}
           <div className="dash-2col">
             <div className="dash-col">
-              <HerramientasCoro setSection={setSection} pautas={pautas} isAdmin={isAdmin} user={user} pautaBloqueada={pautaBloqueada} />
+              <HerramientasCoro setSection={setSection} pautas={pautas} isAdmin={isAdmin} user={user} pautaBloqueada={pautaBloqueada} convData={convData} />
               <EnsayoInicioWidget user={user} setSection={setSection} />
               {/* ── Avisos del Coro ── */}
               {avisos && avisos.length > 0 && (
@@ -40876,6 +40949,11 @@ function ControlAccesoAsistencia({ user, members, asistencia, eventosDb, listo, 
 
 // ── Confirmación de participación en una misa (link por WhatsApp o al entrar) ──
 // Sí voy → recibe la pauta. No puedo → solo "Gracias por avisar", salvo que lleve 2+ ausencias seguidas: ahí ve la advertencia.
+const MJ_RECORDAR_AVISO = (
+  <>
+    Recuerda <b>avisar al Director del Coro</b> por qué no puedes ir. Si no avisas, tu ausencia <b>no quedará justificada</b>.
+  </>
+);
 function ConfirmacionMisa({ user, members, asistencia, eventosDb, listo, conv, onCambio }) {
   useIngresosMJ();
   const soyAdmin = esCuerdaAdmin(user);
@@ -40899,11 +40977,17 @@ function ConfirmacionMisa({ user, members, asistencia, eventosDb, listo, conv, o
   const [enviando, setEnviando] = useState(false);
   const [resultado, setResultado] = useState(null); // { r, racha }
   const [error, setError] = useState("");
+  const [sel, setSel] = useState({}); // respuestas marcadas del mes: fecha → "si" | "no"
+  const [yaGuardadas, setYaGuardadas] = useState([]); // guardadas antes de un reintento
+  const [verMes, setVerMes] = useState(null); // fechas que se están respondiendo juntas (se mantiene mientras guarda)
   useEffect(() => {
     const h = (e) => {
       if (e && e.detail) {
         setResultado(null);
         setError("");
+        setSel({});
+        setYaGuardadas([]);
+        setVerMes(null);
         setForzada(String(e.detail));
       }
     };
@@ -40912,31 +40996,39 @@ function ConfirmacionMisa({ user, members, asistencia, eventosDb, listo, conv, o
   }, []);
   if (!activo || !listo || !conv || !conv.conv) return null;
   const uid = String(user.id);
-  const hoy = mjHoyISO();
   const convs = conv.conv;
   let fecha = forzada && convs[forzada] ? forzada : null;
   if (!fecha && !forzada && !soyAdmin && _mjPausas && !mjEnPausa(uid)) {
-    fecha =
-      Object.keys(convs)
-        .sort()
-        .find((f) => f >= hoy && mjConvConfirmable(conv, f) && !mjRespuestaConv(conv, f, uid) && !omitidas.includes(f)) || null;
+    // Se abre sola si falta responder la próxima misa, o una vez por mes si quedan otras del mes sin responder
+    let mesVisto = "";
+    try {
+      mesVisto = localStorage.getItem("mj_conv_mes_visto") || "";
+    } catch (e) {}
+    const act = mjConvActiva(conv);
+    fecha = mjConvPendientes(conv, uid).find((f) => !omitidas.includes(f) && (f === act || mesVisto !== `${uid}_${f.slice(0, 7)}`)) || null;
   }
   if (forzada && !convs[forzada] && !resultado) {
     // Link de una misa que ya no tiene convocatoria
     return null;
   }
   if (!fecha) return null;
-  if (fecha > (mjConvActiva(conv) || "")) return null; // aún no se convoca
+  if (fecha >= mjHoyISO() && !mjConvMes(conv).includes(fecha)) return null; // aún no se convoca
   const c = convs[fecha];
   const abierta = mjConvConfirmable(conv, fecha);
   const actual = mjRespuestaConv(conv, fecha, uid);
   const nombre = String((user && user.nombre) || "").split(" ")[0];
-  const fl = mjFechaLargaCorta(fecha);
-  const fechaTxt = fl.charAt(0).toUpperCase() + fl.slice(1);
+  const mayus = (t) => t.charAt(0).toUpperCase() + t.slice(1);
+  const fechaTxt = mayus(mjFechaLargaCorta(fecha));
+  // Varias misas del mes por responder: se muestran todas juntas
+  const pendMes = mjConvPendientes(conv, uid);
+  const fechasMes = verMes || (!resultado && (pendMes.length > 1 || (pendMes.length === 1 && pendMes[0] !== fecha)) ? pendMes : null);
 
   const cerrar = () => {
-    if (!forzada) {
-      const n = [...omitidas, fecha];
+    try {
+      localStorage.setItem("mj_conv_mes_visto", `${uid}_${fecha.slice(0, 7)}`);
+    } catch (e) {}
+    {
+      const n = [...new Set([...omitidas, fecha, ...pendMes])];
       setOmitidas(n);
       try {
         sessionStorage.setItem("mj_conv_omitidas", JSON.stringify(n));
@@ -40944,12 +41036,80 @@ function ConfirmacionMisa({ user, members, asistencia, eventosDb, listo, conv, o
     }
     setForzada(null);
     setResultado(null);
+    setSel({});
+    setYaGuardadas([]);
+    setVerMes(null);
     setError("");
     if (fechaLink) {
       try {
         const u = new URL(window.location.href);
         u.searchParams.delete("confirmar");
         window.history.replaceState(null, "", u.toString());
+      } catch (e) {}
+    }
+  };
+
+  // Ausencias seguidas de quien avisa que no va (para la advertencia)
+  const calcularRacha = async () => {
+    try {
+      const yo = (members || []).find((m) => String(m.id) === uid) || user;
+      if (mjExentoBloqueo(yo)) return 0;
+      const [, desb] = await Promise.all([mjGcalHistorial(), mjCargarDesbloqueos(), mjCargarIngresos(), mjCargarAsisSemana()]);
+      const misas = mjConsolidarAsistencia(asistencia, mjMapaEventos(eventosDb));
+      return mjRachaAusencias(misas, uid, ((desb || {})[uid] || {}).hasta);
+    } catch (e) {
+      return 0;
+    }
+  };
+
+  // Guarda juntas las respuestas marcadas del mes. Lo que quede sin marcar sigue pendiente hasta su plazo.
+  const responderMes = async () => {
+    const marcadas = (fechasMes || []).filter((f) => sel[f]);
+    if (!marcadas.length || enviando) return;
+    setForzada(fecha);
+    setVerMes(fechasMes);
+    setEnviando(true);
+    setError("");
+    const hechas = [];
+    const fallidas = [];
+    let vencidas = 0;
+    for (const f of marcadas) {
+      if (!mjConvAbierta(convs[f])) vencidas++; // se cerró el plazo con la pantalla abierta
+      else if (await mjResponderConv(f, uid, sel[f])) hechas.push(f);
+      else fallidas.push(f);
+    }
+    // Un solo aviso push al Admin con todo lo respondido
+    if (hechas.length) {
+      try {
+        const todos = mjIntegrantesConvocatoria(members);
+        const admins = todos.filter((m) => esCuerdaAdmin(m) && String(m.id) !== uid).map((m) => String(m.id));
+        if (admins.length) {
+          const yo = todos.find((m) => String(m.id) === uid) || user;
+          const dias = (r) => hechas.filter((f) => sel[f] === r).map((f) => Number(f.slice(8))).join(", ");
+          const cuerpo = [dias("si") && `★ Va: ${dias("si")}`, dias("no") && `✕ No va: ${dias("no")}`].filter(Boolean).join(" · ");
+          await Promise.race([sendPushToUsers(admins, `${mjNombreApellido(yo.nombre || "Un integrante")} respondió las misas de ${mjNombreMes(hechas[0])}`, cuerpo, "/?lista=misa").catch(() => {}), new Promise((ok) => setTimeout(ok, 3000))]);
+        }
+      } catch (e) {}
+    }
+    const racha = hechas.some((f) => sel[f] === "no") ? await calcularRacha() : 0;
+    try {
+      if (onCambio) await onCambio();
+    } catch (e) {}
+    setEnviando(false);
+    const total = [...yaGuardadas, ...hechas].sort();
+    if (fallidas.length || !hechas.length) {
+      setYaGuardadas(total);
+      // Lo guardado no se vuelve a pedir; lo que falló sigue marcado para reintentar
+      setVerMes(fechasMes.filter((f) => !hechas.includes(f) && mjConvAbierta(convs[f])));
+      setError(fallidas.length ? `No se ${fallidas.length === 1 ? "pudo guardar 1 respuesta" : `pudieron guardar ${fallidas.length} respuestas`}. Revisa tu conexión y toca Guardar de nuevo.` : "El plazo de esa misa acaba de cerrar.");
+      return;
+    }
+    setResultado({ mes: total.map((f) => ({ f, r: sel[f] })), racha, vencidas });
+    // Confirmó la próxima misa: se abre su grupo de WhatsApp, igual que al confirmar una sola
+    const act = mjConvActiva(conv);
+    if (!soyAdmin && total.includes(act) && sel[act] === "si") {
+      try {
+        window.location.href = mjGrupoConv(convs[act]);
       } catch (e) {}
     }
   };
@@ -40989,17 +41149,7 @@ function ConfirmacionMisa({ user, members, asistencia, eventosDb, listo, conv, o
         await Promise.race([sendPushToUsers(admins, tituloP, cuerpoP, "/?lista=misa").catch(() => {}), new Promise((ok) => setTimeout(ok, 3000))]);
       }
     } catch (e) {}
-    let racha = 0;
-    if (r === "no") {
-      try {
-        const yo = (members || []).find((m) => String(m.id) === uid) || user;
-        if (!mjExentoBloqueo(yo)) {
-          const [, desb] = await Promise.all([mjGcalHistorial(), mjCargarDesbloqueos(), mjCargarIngresos(), mjCargarAsisSemana()]);
-          const misas = mjConsolidarAsistencia(asistencia, mjMapaEventos(eventosDb));
-          racha = mjRachaAusencias(misas, uid, ((desb || {})[uid] || {}).hasta);
-        }
-      } catch (e) {}
-    }
+    const racha = r === "no" ? await calcularRacha() : 0;
     try {
       if (onCambio) await onCambio();
     } catch (e) {}
@@ -41039,7 +41189,96 @@ function ConfirmacionMisa({ user, members, asistencia, eventosDb, listo, conv, o
   );
 
   let contenido;
-  if (resultado && resultado.r === "si") {
+  if (resultado && resultado.mes) {
+    const primeraSi = resultado.mes.find((x) => x.r === "si");
+    contenido = (
+      <>
+        {icono("#e8f0fb", "#1e3a5f", <path d="M5 12.5l4.5 4.5L19 7.5" />)}
+        <div style={eyebrow}>Respuestas guardadas</div>
+        <div style={titulo}>¡Gracias{nombre ? `, ${nombre}` : ""}!</div>
+        <div style={{ marginTop: 14, borderRadius: 14, background: "#f5f8fd", border: "1px solid #dbe4f0", textAlign: "left", overflow: "hidden" }}>
+          {resultado.mes.map((x, i) => (
+            <div key={x.f} style={{ display: "flex", alignItems: "center", gap: 10, padding: "10px 14px", borderTop: i ? "1px solid #e6edf6" : "none", fontSize: 14.5, color: "#0f1b2d" }}>
+              <MjIconoRespuesta r={x.r} />
+              <span style={{ flex: 1, fontWeight: 700 }}>{mayus(mjFechaLargaCorta(x.f))}</span>
+              <span style={{ color: "#4b5869", fontWeight: 600 }}>{x.r === "si" ? "Voy" : "No voy"}</span>
+            </div>
+          ))}
+        </div>
+        {resultado.vencidas ? <div style={texto}>Una de las misas cerró su plazo antes de guardar y no quedó registrada.</div> : null}
+        {resultado.mes.some((x) => x.r === "no") ? <div style={{ ...texto, padding: "12px 14px", borderRadius: 14, background: "#fbf1de", color: "#7a4a05", textAlign: "left" }}>{MJ_RECORDAR_AVISO}</div> : null}
+        {resultado.racha >= MJ_AVISO_AUSENCIAS ? (
+          <div style={{ ...texto, padding: "12px 14px", borderRadius: 14, background: "#fbf1de", color: "#7a4a05", textAlign: "left" }}>
+            Llevas <b>{resultado.racha} ausencias seguidas</b>. Si faltas a <b>una misa más</b> sin justificar, tu acceso al portal quedará bloqueado y tendrás que conversar con el Director del Coro.
+          </div>
+        ) : null}
+        {primeraSi ? <div style={texto}>Tendrás la pauta y los cantos de las misas a las que vas apenas se publiquen.</div> : null}
+        {primeraSi && !soyAdmin ? (
+          <a href={mjGrupoConv(convs[primeraSi.f])} style={{ ...btnSec, marginTop: 14, display: "flex", alignItems: "center", justifyContent: "center", textDecoration: "none", boxSizing: "border-box" }}>
+            Unirme al grupo de WhatsApp
+          </a>
+        ) : null}
+        <button onClick={cerrar} style={{ ...btnPri, marginTop: 12 }}>
+          Listo
+        </button>
+      </>
+    );
+  } else if (fechasMes) {
+    const n = fechasMes.filter((f) => sel[f]).length;
+    const todasSi = fechasMes.length > 0 && fechasMes.every((f) => sel[f] === "si");
+    const opcion = (f, r, t) => {
+      const on = sel[f] === r;
+      return (
+        <button type="button" disabled={enviando} aria-pressed={on} onClick={() => setSel((s) => { const x = { ...s }; if (x[f] === r) delete x[f]; else x[f] = r; return x; })} style={{ flex: 1, height: 44, borderRadius: 12, border: "1.5px solid " + (on ? (r === "si" ? "#1e3a5f" : "#64748b") : "#d5deea"), background: on ? (r === "si" ? "#1e3a5f" : "#64748b") : "#fff", color: on ? "#fff" : "#1e3a5f", fontSize: 15, fontWeight: 800, cursor: "pointer", fontFamily: "inherit" }}>
+          {t}
+        </button>
+      );
+    };
+    contenido = (
+      <>
+        <div style={eyebrow}>Confirma tu participación</div>
+        <div style={titulo}>Misas de {mjNombreMes(fechasMes[0] || fecha)}</div>
+        <div style={{ ...texto, fontSize: 14, marginTop: 6 }}>Marca a cuáles vas y guarda todo junto.</div>
+        {fechasMes.length > 1 ? (
+          <button type="button" disabled={enviando} onClick={() => setSel(todasSi ? {} : Object.fromEntries(fechasMes.map((f) => [f, "si"])))} style={{ ...btnSec, height: 46, marginTop: 14, background: todasSi ? "#e8f0fb" : "#fff", borderColor: todasSi ? "#1e3a5f" : "#d5deea" }}>
+            {todasSi ? "✓ Voy a todas" : "Voy a todas"}
+          </button>
+        ) : null}
+        <div style={{ display: "grid", gap: 10, marginTop: 12 }}>
+          {fechasMes.map((f) => {
+            const m = convs[f] || {};
+            return (
+              <div key={f} style={{ padding: "12px 14px", borderRadius: 16, background: "#f5f8fd", border: "1px solid #dbe4f0", textAlign: "left" }}>
+                <div style={{ fontSize: 15.5, fontWeight: 800, color: "#0f1b2d" }}>{mayus(mjFechaLargaCorta(f))}{m.hora ? ` · ${m.hora}` : ""}</div>
+                <div style={{ fontSize: 13, color: "#4b5869", lineHeight: 1.45, marginTop: 2 }}>
+                  {m.titulo || "Misa"}
+                  {m.lugar ? ` · ${m.lugar}` : ""}
+                </div>
+                <div style={{ fontSize: 12.5, color: "#64748b", marginTop: 2 }}>Responder hasta el {mjLimiteTexto(m.limite)}</div>
+                <div style={{ display: "flex", gap: 8, marginTop: 10 }}>
+                  {opcion(f, "si", "Sí voy")}
+                  {opcion(f, "no", "No puedo")}
+                </div>
+                {sel[f] === "no" ? <div style={{ marginTop: 10, fontSize: 13.5, lineHeight: 1.45, color: "#7a4a05", background: "#fbf1de", borderRadius: 10, padding: "9px 11px" }}>{MJ_RECORDAR_AVISO}</div> : null}
+              </div>
+            );
+          })}
+        </div>
+        <div style={{ ...texto, fontSize: 13 }}>
+          Lo que guardes solo lo puede cambiar el Director del Coro. Si no sabes si irás a alguna, déjala sin marcar y respóndela antes de su plazo. Con 2 convocatorias seguidas sin responder, tu acceso al portal se bloquea.
+        </div>
+        <div style={{ position: "sticky", bottom: -20, background: "#fff", margin: "12px -22px -20px", padding: "12px 22px 16px", borderTop: "1px solid #eef2f7" }}>
+          {error ? <div style={{ marginBottom: 10, fontSize: 13, color: "#b42318", fontWeight: 600 }}>{error}</div> : null}
+          <button disabled={enviando || !n} onClick={responderMes} style={{ ...btnPri, opacity: enviando || !n ? 0.5 : 1 }}>
+            {enviando ? "Guardando…" : n ? `Guardar ${n} de ${fechasMes.length}` : "Guardar"}
+          </button>
+          <button disabled={enviando} onClick={cerrar} style={{ marginTop: 10, background: "none", border: "none", color: "#64748b", fontSize: 13.5, fontWeight: 600, cursor: "pointer", fontFamily: "inherit" }}>
+            Responder después
+          </button>
+        </div>
+      </>
+    );
+  } else if (resultado && resultado.r === "si") {
     contenido = (
       <>
         {icono("#e8f0fb", "#1e3a5f", <path d="M5 12.5l4.5 4.5L19 7.5" />)}
@@ -41067,6 +41306,7 @@ function ConfirmacionMisa({ user, members, asistencia, eventosDb, listo, conv, o
         <div style={texto}>
           Tu participación en el coro está baja. Si faltas a <b>una misa más</b> sin justificar, tu acceso al portal quedará <b>bloqueado</b> y tendrás que conversar con el Director del Coro.
         </div>
+        <div style={{ ...texto, padding: "12px 14px", borderRadius: 14, background: "#fbf1de", color: "#7a4a05", textAlign: "left" }}>{MJ_RECORDAR_AVISO}</div>
         <button onClick={cerrar} style={{ ...btnPri, marginTop: 18 }}>
           Entendido
         </button>
@@ -41075,8 +41315,8 @@ function ConfirmacionMisa({ user, members, asistencia, eventosDb, listo, conv, o
       <>
         {icono("#eef2f7", "#4b5869", <path d="M5 12.5l4.5 4.5L19 7.5" />)}
         <div style={eyebrow}>Respuesta registrada</div>
-        <div style={titulo}>Gracias por avisar</div>
-        <div style={texto}>Quedó registrado que no participas en esta misa.</div>
+        <div style={titulo}>Quedó registrado que no vas</div>
+        <div style={{ ...texto, padding: "12px 14px", borderRadius: 14, background: "#fbf1de", color: "#7a4a05", textAlign: "left" }}>{MJ_RECORDAR_AVISO}</div>
         <button onClick={cerrar} style={{ ...btnPri, marginTop: 18 }}>
           Listo
         </button>
@@ -41087,10 +41327,11 @@ function ConfirmacionMisa({ user, members, asistencia, eventosDb, listo, conv, o
       <>
         {actual === "si" ? icono("#e8f0fb", "#1e3a5f", <path d="M5 12.5l4.5 4.5L19 7.5" />) : icono("#eef2f7", "#4b5869", <path d="M5 12.5l4.5 4.5L19 7.5" />)}
         <div style={eyebrow}>Respuesta registrada</div>
-        <div style={titulo}>{actual === "si" ? "Ya estás confirmado/a" : "Ya avisaste que no vas"}</div>
+        <div style={titulo}>{actual === "si" ? "Ya estás confirmado/a" : "Ya respondiste que no vas"}</div>
         <div style={texto}>
           {actual === "si" ? "Tu participación en esta misa ya está confirmada." : "Ya registraste que no participas en esta misa."} Si necesitas cambiar tu respuesta, conversa con el <b>Director del Coro</b> y él la cambia.
         </div>
+        {actual === "no" ? <div style={{ ...texto, padding: "12px 14px", borderRadius: 14, background: "#fbf1de", color: "#7a4a05", textAlign: "left" }}>{MJ_RECORDAR_AVISO}</div> : null}
         {datosMisa}
         {actual === "si" && !soyAdmin ? (
           <a href={mjGrupoConv(c)} style={{ ...btnSec, marginTop: 14, display: "flex", alignItems: "center", justifyContent: "center", textDecoration: "none", boxSizing: "border-box" }}>
@@ -41152,7 +41393,7 @@ function ConfirmacionMisa({ user, members, asistencia, eventosDb, listo, conv, o
   }
   return createPortal(
     <div style={fondo}>
-      <div style={caja}>{contenido}</div>
+      <div style={{ ...caja, maxHeight: "calc(100dvh - 32px)", overflowY: "auto", WebkitOverflowScrolling: "touch", boxSizing: "border-box" }}>{contenido}</div>
     </div>,
     document.body
   );
@@ -49206,13 +49447,26 @@ function mjTextoWhatsappConv(c) {
     `Plazo: ${mjLimiteTexto(c.limite)}. Solo quienes confirmen recibirán la pauta y los cantos.`
   );
 }
-function mjLimitePorDefecto(fecha) {
-  // 2 días antes a las 21:00 (el admin lo cambia en cada misa)
+function mjLimiteDosDias(fecha) {
+  // 2 días antes a las 21:00
   try {
     const d = new Date(fecha + "T12:00:00");
     d.setDate(d.getDate() - 2);
     const p = (n) => String(n).padStart(2, "0");
     return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T21:00`;
+  } catch (e) {
+    return "";
+  }
+}
+function mjLimitePorDefecto(fecha) {
+  // Misas de sábado y domingo: hasta el viernes anterior a las 23:59. Misas de semana: 2 días antes. (El admin lo puede cambiar en cada misa)
+  try {
+    const d = new Date(fecha + "T12:00:00");
+    const dia = d.getDay();
+    if (dia !== 6 && dia !== 0) return mjLimiteDosDias(fecha);
+    d.setDate(d.getDate() - (dia === 6 ? 1 : 2));
+    const p = (n) => String(n).padStart(2, "0");
+    return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T23:59`;
   } catch (e) {
     return "";
   }
@@ -49231,6 +49485,9 @@ function AdminConvocatorias({ members, pautas, asistencia, eventosDb }) {
   const [msg, setMsg] = useState("");
   const [abierta, setAbierta] = useState(null); // { fecha, tipo: "si" | "no" | "pend" }
   const [copiado, setCopiado] = useState("");
+  const [agendaF, setAgendaF] = useState([]);
+  // La misa se cambió de día o se borró de la Agenda (solo si la Agenda cargó y llega hasta esa fecha)
+  const fueraDeAgenda = (f) => agendaF.length > 0 && f > mjHoyISO() && (agendaF.length < 60 || f <= agendaF[agendaF.length - 1].fecha) && !agendaF.some((e) => e.tipo === "misa" && e.fecha === f);
   const recargar = async () => {
     const [d, dc] = await Promise.all([mjCargarConvocatorias().catch(() => null), mjCargarDesbloqueosConv().catch(() => null)]);
     setData(d || { conv: {}, resp: {} });
@@ -49240,10 +49497,11 @@ function AdminConvocatorias({ members, pautas, asistencia, eventosDb }) {
     // Si falta la convocatoria de la próxima misa de la Agenda, se crea sola
     mjCargarConvocatorias()
       .then(async (d) => {
-        if (d) await mjAutoConvocar(d);
+        if (d) await mjAutoConvocar(d, true);
       })
       .catch(() => {})
       .finally(recargar);
+    fetchGoogleCalendarEvents(60).then((ev) => setAgendaF(ev || [])).catch(() => {});
     mjGcalHistorial().then(() => setGcalHist(true)).catch(() => {});
   }, []);
   const integrantes = mjOrdenarPorCuerda(mjIntegrantesConvocatoria(members));
@@ -49255,9 +49513,8 @@ function AdminConvocatorias({ members, pautas, asistencia, eventosDb }) {
   };
   if (!data) return <div style={{ padding: 20, color: "#64748b", fontSize: 14 }}>Cargando convocatorias…</div>;
 
-  // Solo la próxima misa convocada (se crea sola desde la Agenda al día siguiente de la misa anterior)
-  const activa = mjConvActiva(data);
-  const convs = activa ? [{ ...data.conv[activa], fecha: activa }] : [];
+  // Las misas del mes de la próxima misa (se crean solas desde la Agenda)
+  const convs = mjConvMes(data).map((f) => ({ ...data.conv[f], fecha: f }));
 
   const guardar = async () => {
     if (!form || !form.fecha || !form.limite) {
@@ -49363,7 +49620,7 @@ function AdminConvocatorias({ members, pautas, asistencia, eventosDb }) {
   return (
     <div style={{ fontFamily: "var(--font-sans)", color: "#0f1b2d" }}>
       <div style={{ fontSize: 13.5, color: "#4b5869", lineHeight: 1.55, marginBottom: 14 }}>
-        La convocatoria de la próxima misa de la Agenda se abre sola al día siguiente de la misa anterior, igual para todos. El link de la lista pública es siempre el mismo: déjalo fijo en el grupo de WhatsApp. Quien confirma <b>Sí</b> recibe la pauta automáticamente; quien no responde a tiempo no recibe los cantos y, si no llega, cuenta como ausencia. Quien avisa <b>No</b> no cuenta como ausente. Con <b>2 convocatorias seguidas sin responder</b> (y sin haber asistido) el acceso al portal se bloquea hasta que tú lo desbloquees.
+        Las misas del mes que están en la Agenda se abren solas y juntas, igual para todos: cada integrante puede responderlas de una vez. Al pasar la última, se abre el mes siguiente. Cada misa mantiene su propio plazo. El link de la lista pública es siempre el mismo: déjalo fijo en el grupo de WhatsApp. Quien confirma <b>Sí</b> recibe la pauta automáticamente; quien no responde a tiempo no recibe los cantos y, si no llega, cuenta como ausencia. Quien avisa <b>No</b> no cuenta como ausente. Con <b>2 convocatorias seguidas sin responder</b> (y sin haber asistido) el acceso al portal se bloquea hasta que tú lo desbloquees.
       </div>
 
       {formulario}
@@ -49436,6 +49693,9 @@ function AdminConvocatorias({ members, pautas, asistencia, eventosDb }) {
                   Confirmar hasta: {mjLimiteTexto(c.limite)}
                 </div>
               </div>
+              {fueraDeAgenda(c.fecha) ? (
+                <div style={{ padding: "10px 16px", fontSize: 13, lineHeight: 1.45, color: "#7a4a05", background: "#fbf1de" }}>Esta misa ya no está en la Agenda. Si se suspendió o cambió de día, elimínala aquí para que nadie quede como «sin responder».</div>
+              ) : null}
               <div style={{ display: "grid", gridTemplateColumns: "repeat(3,1fr)", borderBottom: "1px solid #eef2f7" }}>
                 {[
                   ["si", "Sí van", si.length, NAVY],
@@ -49960,9 +50220,9 @@ function ListaPublicaConvocatoria() {
         </div>
         {c.lugar ? <div style={{ fontSize: 12.5, opacity: 0.8, marginTop: 2 }}>{c.lugar}</div> : null}
         <div style={{ fontSize: 12.5, opacity: 0.85, marginTop: 8 }}>{abierta ? `Confirmar hasta: ${mjLimiteTexto(c.limite)}` : "Plazo para confirmar cerrado"}</div>
-        {abierta ? (
+        {mjConvMes(d).some((f) => mjConvAbierta(d.conv[f])) ? (
           <a href={`/?confirmar=${fecha}`} style={{ display: "flex", alignItems: "center", justifyContent: "center", marginTop: 12, height: 44, borderRadius: 13, background: "#fff", color: NAVY, fontSize: 14.5, fontWeight: 800, textDecoration: "none" }}>
-            Confirmar mi participación
+            {mjConvMes(d).length > 1 ? `Confirmar mis misas de ${mjNombreMes(fecha)}` : "Confirmar mi participación"}
           </a>
         ) : null}
       </div>
